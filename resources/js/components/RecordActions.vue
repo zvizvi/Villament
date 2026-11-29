@@ -181,7 +181,7 @@ function onMount(name, element = null) {
 
                 <div
                     v-if="openGroup === index"
-                    :ref="anchorPanel"
+                    :ref="anchorPanel(index)"
                     class="fi-dropdown-panel fi-width-default"
                 >
                     <div class="fi-dropdown-list">

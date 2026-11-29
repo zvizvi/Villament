@@ -78,15 +78,15 @@ export function placePanel(panel, { align = 'end' } = {}) {
 }
 
 /**
- * A function ref for a dropdown panel: places it the moment it is drawn,
- * again on the next frame (once fonts and icons have laid out), and keeps it
- * on its trigger while anything scrolls or the window resizes. Listeners live
- * only while a panel is open.
+ * The function ref of ONE panel: places it the moment it is drawn, again on
+ * the next frame (once fonts and icons have laid out), and keeps it on its
+ * trigger while anything scrolls or the window resizes. Listeners live only
+ * while the panel is open.
  *
- * @param {{ align?: 'end'|'start' }} [options]
+ * @param {{ align?: 'end'|'start' }} options
  * @returns {(element: ?Element) => void}
  */
-export function useAnchoredPanel(options = {}) {
+function anchoredPanelRef(options) {
     /** @type {?HTMLElement} */
     let current = null
     let frame = null
@@ -132,5 +132,31 @@ export function useAnchoredPanel(options = {}) {
 
         window.addEventListener('scroll', schedule, { capture: true, passive: true })
         window.addEventListener('resize', schedule, { passive: true })
+    }
+}
+
+/**
+ * Function refs for a component's dropdown panels, ONE PER PANEL: call it
+ * with the panel's key (`:ref="anchorPanel(index)"`).
+ *
+ * One callback shared by every group would lose the open panel: switching
+ * from one group to another, Vue attaches the new panel's ref BEFORE it
+ * detaches the old one, so the old one's `null` cleared the new panel and
+ * its listeners, and the panel stopped following its trigger. Each key keeps
+ * its own callback, and the same one across renders, so Vue never re-binds it.
+ *
+ * @param {{ align?: 'end'|'start' }} [options]
+ * @returns {(key: string|number) => (element: ?Element) => void}
+ */
+export function useAnchoredPanel(options = {}) {
+    /** @type {Map<string|number, (element: ?Element) => void>} */
+    const refs = new Map()
+
+    return (key) => {
+        if (! refs.has(key)) {
+            refs.set(key, anchoredPanelRef(options))
+        }
+
+        return refs.get(key)
     }
 }

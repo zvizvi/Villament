@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { placePanel } from '../../resources/js/support/anchorPanel.js'
@@ -157,5 +157,49 @@ describe('record action group', () => {
         expect(component.get('.fi-dropdown-panel').element.style.position).toBe('fixed')
 
         component.unmount()
+    })
+
+    it('keeps the newly opened panel on its trigger when switching groups', async () => {
+        // Vue attaches the new panel's ref BEFORE it detaches the old one, so
+        // one callback shared by both would clear the new panel and its
+        // listeners (review finding on the PR).
+        vi.stubGlobal('requestAnimationFrame', (callback) => setTimeout(callback, 0))
+        vi.stubGlobal('cancelAnimationFrame', (id) => clearTimeout(id))
+
+        const receipt = { name: 'receipt', label: 'Receipt', view: 'grouped', tag: 'button', class: 'fi-dropdown-list-item', extraAttributes: {} }
+        const refund = { ...receipt, name: 'refund', label: 'Refund' }
+
+        const component = mount(RecordActions, {
+            attachTo: document.body,
+            props: {
+                structure: [
+                    { type: 'group', label: 'First', iconHtml: '<svg></svg>', actions: ['receipt'] },
+                    { type: 'group', label: 'Second', iconHtml: '<svg></svg>', actions: ['refund'] },
+                ],
+                names: ['receipt', 'refund'],
+                defaults: { receipt, refund },
+            },
+        })
+
+        const [first, second] = component.findAll('.fi-dropdown-trigger')
+        let triggerTop = 100
+        first.element.getBoundingClientRect = () => rect({ left: 700, top: triggerTop, width: 32, height: 32 })
+
+        await second.get('button').trigger('click')
+        await nextTick()
+        await first.get('button').trigger('click')
+        await nextTick()
+
+        const panel = component.get('.fi-dropdown-panel').element
+        expect(panel.style.position).toBe('fixed')
+
+        triggerTop = 300
+        window.dispatchEvent(new Event('scroll'))
+        await new Promise((resolve) => setTimeout(resolve, 5))
+
+        expect(panel.style.top).toBe(`${300 + 32 + 8}px`)
+
+        component.unmount()
+        vi.unstubAllGlobals()
     })
 })

@@ -807,10 +807,11 @@ Reported from a relation manager with one row (a donation's transactions): the r
 - flipped above when the window has no room below, and kept inside the window sideways;
 - measured against the panel's real containing block (where `0, 0` actually landed), so an ancestor with a `transform` or `scale` does not throw it off;
 - re-placed on any scroll (capture) and on resize while open, the listeners removed when the panel closes or the component unmounts.
+- **one function ref PER GROUP** (`:ref="anchorPanel(index)"`, memoized by key). A single callback shared by every group lost the open panel (review finding on the PR): switching from one group to another, Vue attaches the new panel's ref before it calls the old one's with `null`, so the old one's cleanup cleared the new panel and its listeners, and it stopped following its trigger.
 
 The node stays inside its wrapper - nothing is teleported - so the outside-click test (`root.contains()`) and every inherited style are untouched. The filters and the column manager are Filament's own Alpine dropdowns and were never affected.
 
-Tests: `tests/js/anchorPanel.test.js` (fixed, below and end-aligned, RTL, the start variant, the flip, the window's edge, a containing block that is not the window, and the record group's open panel). Checked in the browser on the reported page: the panel shows whole past the table's scroll bar, 8px under the trigger before and after scrolling the page.
+Tests: `tests/js/anchorPanel.test.js` (fixed, below and end-aligned, RTL, the start variant, the flip, the window's edge, a containing block that is not the window, the record group's open panel, and switching from the second group to the first and then scrolling - which fails with one shared callback). Checked in the browser on the reported page: the panel shows whole past the table's scroll bar, 8px under the trigger before and after scrolling the page.
 
 ## Verified Filament v5 internal API map (§4.1, §4.8)
 
