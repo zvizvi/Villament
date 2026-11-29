@@ -17,6 +17,12 @@
  * which mirrors Filament's `placement="bottom-end"` in both LTR and RTL.
  * `villament-dropdown` marks every island dropdown (filters, column
  * manager, action groups).
+ *
+ * The ACTION GROUPS are then placed against the window by
+ * `support/anchorPanel.js` (inline `position: fixed` + top/left, which win
+ * over the rules below): absolute inside a cell, their panel was clipped by
+ * the table's `overflow-x: auto` box. These rules remain the anchoring for
+ * the first paint and for anything that does not call it.
  */
 .villament-table .villament-dropdown {
     position: relative;
