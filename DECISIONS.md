@@ -796,6 +796,23 @@ So a restored island (`isRestored`, which `index.js` passes since the entry abov
 
 Tests: `tests/js/useTableState.test.js` (defaults for what the URL is silent on, the write-back after a foreign rewrite, an ordinary mount unchanged), `tests/js/restoredIsland.test.js` (the fetch on mount, a filter that was never in the URL, filters / tab / properties from the cached component over the inlined ones, the fallback, no fetch on an ordinary mount) and a browser scenario on the tabbed users list: sort, `Livewire.navigate()` away, back button, rows and URL.
 
+## 2026-11-29 — An action group's panel is placed against the window
+
+Reported from a relation manager with one row (a donation's transactions): the row's "..." group opened inside the table and was cut off at its bottom edge, so the second entry could not be reached. The panel was anchored in pure CSS - `position: absolute` inside the relative `.villament-dropdown` - and the table's content box is `overflow-x: auto`, which clips anything absolute inside it. Stock avoids this with floating-ui's `strategy: fixed` (`dropdownTeleport()`); the island has no Alpine.
+
+`support/anchorPanel.js` does that by hand for the two Vue-rendered groups (`RecordActions`, `BulkActions`), through a function ref on the panel:
+
+- inline `position: fixed` + `top`/`left` (with `right`/`bottom: auto`), which win over the CSS anchoring - that stays as the first paint and as the anchoring of anything that does not call it;
+- below the trigger, aligned to its inline END for a record group and its inline START for the bulk group, read from the trigger's computed `direction` - the same two placements the CSS mirrored;
+- flipped above when the window has no room below, and kept inside the window sideways;
+- measured against the panel's real containing block (where `0, 0` actually landed), so an ancestor with a `transform` or `scale` does not throw it off;
+- re-placed on any scroll (capture) and on resize while open, the listeners removed when the panel closes or the component unmounts.
+- **one function ref PER GROUP** (`:ref="anchorPanel(index)"`, memoized by key). A single callback shared by every group lost the open panel (review finding on the PR): switching from one group to another, Vue attaches the new panel's ref before it calls the old one's with `null`, so the old one's cleanup cleared the new panel and its listeners, and it stopped following its trigger.
+
+The node stays inside its wrapper - nothing is teleported - so the outside-click test (`root.contains()`) and every inherited style are untouched. The filters and the column manager are Filament's own Alpine dropdowns and were never affected.
+
+Tests: `tests/js/anchorPanel.test.js` (fixed, below and end-aligned, RTL, the start variant, the flip, the window's edge, a containing block that is not the window, the record group's open panel, and switching from the second group to the first and then scrolling - which fails with one shared callback). Checked in the browser on the reported page: the panel shows whole past the table's scroll bar, 8px under the trigger before and after scrolling the page.
+
 ## Verified Filament v5 internal API map (§4.1, §4.8)
 
 Verified against **filament/filament v5.6.8** + **livewire/livewire v4.3.3** by reading installed vendor source on 2026-07-15. Paths relative to `vendor/filament/`.

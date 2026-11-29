@@ -3,6 +3,7 @@ import { onBeforeUnmount, ref } from 'vue'
 import TrustedIcon from './TrustedIcon.js'
 import ActionTrigger from './ActionTrigger.vue'
 import { pendingIds } from '../composables/usePendingCalls.js'
+import { useAnchoredPanel } from '../support/anchorPanel.js'
 
 defineProps({
     /**
@@ -40,6 +41,13 @@ const emit = defineEmits(['mount'])
 /** @type {import('vue').Ref<?number>} Index (in `actions`) of the open group dropdown. */
 const openGroup = ref(null)
 const root = ref(null)
+
+/**
+ * Places the open group's panel against the window, so the table's own
+ * scroll box never clips it. It opens toward the inline end, as stock
+ * `bottom-start` (see `support/anchorPanel.js`).
+ */
+const anchorPanel = useAnchoredPanel({ align: 'start' })
 
 /**
  * @param {MouseEvent} event
@@ -156,6 +164,7 @@ function onMount(name, element = null) {
 
                 <div
                     v-if="openGroup === index"
+                    :ref="anchorPanel(index)"
                     class="fi-dropdown-panel fi-width-default"
                 >
                     <div class="fi-dropdown-list">
