@@ -7,6 +7,7 @@ namespace Zvizvi\Villament\Forms;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Builder;
+use Filament\Forms\Components\Builder\Block;
 use Filament\Forms\Components\Contracts\HasNestedRecursiveValidationRules;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Hidden;
@@ -1052,11 +1053,19 @@ class ClientRepeater extends Repeater
      */
     protected function memo(string $what, Closure $compute): mixed
     {
+        $scope = $this->getDefinitionScope();
+
+        // A schema built by a closure may differ per row: nothing about it
+        // can be assumed to be shared, so it is computed for this instance.
+        if ($scope === null) {
+            return $compute();
+        }
+
         $livewire = $this->getLivewire();
 
         self::$memos ??= new WeakMap;
 
-        $key = $what.'|'.static::class.'|'.preg_replace(
+        $key = $what.'|'.static::class.'|'.$scope.'|'.preg_replace(
             '/(?<=^|\.)(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|villament-[0-9a-f]{16}-\d{4}|record-[^.]+|\d+)(?=\.|$)/',
             '*',
             (string) $this->getStatePath(),
@@ -1070,6 +1079,49 @@ class ClientRepeater extends Repeater
         }
 
         return $bucket[$key];
+    }
+
+    /**
+     * What, besides the state path, tells this repeater's definition apart
+     * from another one that renders under the same path pattern: the
+     * `Builder` block types it sits in (two block types may each hold a
+     * repeater of the same name, with different fields). `null` when no
+     * definition can be assumed to be shared at all: this repeater or one
+     * of its ancestors builds its schema with a closure, which may answer
+     * differently per row.
+     */
+    protected function getDefinitionScope(): ?string
+    {
+        $blocks = [];
+        $component = $this;
+
+        while ($component !== null) {
+            if (self::buildsChildrenWithClosure($component)) {
+                return null;
+            }
+
+            if ($component instanceof Block) {
+                $blocks[] = $component->getName();
+            }
+
+            $component = $component->getContainer()->getParentComponent();
+        }
+
+        return implode('/', array_reverse($blocks));
+    }
+
+    private static function buildsChildrenWithClosure(Component $component): bool
+    {
+        /** @var array<string, mixed> $children */
+        $children = (fn (): array => $this->childComponents)->call($component);
+
+        foreach ($children as $child) {
+            if ($child instanceof Closure) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
