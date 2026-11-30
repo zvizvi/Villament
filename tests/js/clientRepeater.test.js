@@ -363,9 +363,22 @@ describe('clientRepeaterFormComponent', () => {
         press(20, 20)
         expect(repeater.keys()).toEqual(['a', 'new-1'])
 
+        // A press that never reached the button either: the pointer went
+        // down on the wrapper too, inside the button's box.
+        const pressBeside = (x, y) => {
+            wrapper.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: x, clientY: y }))
+            wrapper.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y }))
+        }
+
+        pressBeside(100, 100)
+        expect(repeater.keys()).toEqual(['a', 'new-1'])
+
+        pressBeside(20, 20)
+        expect(repeater.keys()).toEqual(['a', 'new-1', 'new-3'])
+
         // The press is spent: a later click beside it adds nothing.
         wrapper.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }))
-        expect(repeater.keys()).toEqual(['a', 'new-1'])
+        expect(repeater.keys()).toEqual(['a', 'new-1', 'new-3'])
     })
 
     it('takes a drag reorder from Sortable instead of calling the server', () => {

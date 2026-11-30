@@ -992,7 +992,7 @@ test('a tab that changes the table swaps the island in place, never reloading th
     assert.equal(await page.locator('[data-villament] [data-villament-mount]').count(), 1, 'one island: the replaced app was torn down')
 })
 
-test('typing into a live(onBlur) field and pressing add adds a row on the first press', async (page) => {
+test('typing into a live(onBlur) field and pressing add adds a row on every press, the first included', async (page) => {
     const rows = (name) => repeater(page, name).locator(':scope > table > tbody > tr[x-sortable-item]')
 
     // The blur's request must still be in flight when the click lands, as
@@ -1016,14 +1016,26 @@ test('typing into a live(onBlur) field and pressing add adds a row on the first 
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { delay: 150 })
 
     await eventually(() => rows('client_blur').count(), 2, 'the first press added the row')
+
+    // And every press after it, while the same request is still in flight:
+    // the button now takes no pointer at all (`fi-disabled` is
+    // `pointer-events: none`), so even the press lands beside it. It moved
+    // down by a row, so it is found again each time.
+    for (const expected of [3, 4]) {
+        const next = await addButton(page, 'client_blur').boundingBox()
+
+        await page.mouse.click(next.x + next.width / 2, next.y + next.height / 2, { delay: 30 })
+        assert.equal(await rows('client_blur').count(), expected, `press number ${expected - 1} added a row at once`)
+    }
+
     await settle(page)
     await page.unroute(/\/livewire[^/]*\/update/)
 
-    assert.equal(await rows('client_blur').count(), 2, 'the blur\'s answer kept the added row')
+    assert.equal(await rows('client_blur').count(), 4, 'the blur\'s answer kept the added rows')
 
     const saved = await save(page)
 
-    assert.equal(saved.client_blur.length, 2)
+    assert.equal(saved.client_blur.length, 4)
     assert.equal(saved.client_blur[0].mother, 'Sarah')
 })
 
