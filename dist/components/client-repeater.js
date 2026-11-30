@@ -1,46 +1,46 @@
-function q(s, o, m, c = null) {
+function N(s, o, m, c = null) {
   if (c === null)
     return { ...s, [o]: m };
   if (!Object.hasOwn(s, c))
     return s;
-  const d = {};
+  const f = {};
   for (const [b, g] of Object.entries(s))
-    d[b] = g, b === c && (d[o] = m);
-  return d;
+    f[b] = g, b === c && (f[o] = m);
+  return f;
 }
-function P(s, o) {
+function q(s, o) {
   const m = { ...s };
   return delete m[o], m;
 }
 function j(s, o, m) {
   return Object.hasOwn(s, o) ? { ...s, [m]: w(s[o]) } : s;
 }
-function D(s, o, m) {
-  const c = Object.keys(s), d = c.indexOf(o), b = m === "up" ? d - 1 : d + 1;
-  return d === -1 || b < 0 || b >= c.length ? s : ([c[d], c[b]] = [c[b], c[d]], L(s, c));
+function F(s, o, m) {
+  const c = Object.keys(s), f = c.indexOf(o), b = m === "up" ? f - 1 : f + 1;
+  return f === -1 || b < 0 || b >= c.length ? s : ([c[f], c[b]] = [c[b], c[f]], _(s, c));
 }
-function L(s, o) {
+function _(s, o) {
   if (o.some((c) => !Object.hasOwn(s, c)))
     return s;
   const m = {};
   for (const c of o)
     m[c] = s[c];
-  for (const [c, d] of Object.entries(s))
-    Object.hasOwn(m, c) || (m[c] = d);
+  for (const [c, f] of Object.entries(s))
+    Object.hasOwn(m, c) || (m[c] = f);
   return m;
 }
-function S(s, o, m, c = null) {
-  const d = [];
+function T(s, o, m, c = null) {
+  const f = [];
   let b = "";
   return s.forEach(({ token: g, hash: e }, t) => {
     const n = t === 0 && c !== null ? c : o();
-    t === 0 && (b = n), d.push([g, n], [e, m(n)]);
-  }), { key: b, replacements: d };
+    t === 0 && (b = n), f.push([g, n], [e, m(n)]);
+  }), { key: b, replacements: f };
 }
 function A(s, o) {
-  return o.reduce((m, [c, d]) => m.split(c).join(d), s);
+  return o.reduce((m, [c, f]) => m.split(c).join(f), s);
 }
-function F(s, o) {
+function D(s, o) {
   return JSON.parse(A(JSON.stringify(s), o));
 }
 function C(s, o) {
@@ -65,28 +65,28 @@ function J(s) {
   for (let l = 0; l < m; l++)
     c[l >> 2] |= o[l] << l % 4 * 8;
   c[m >> 2] |= 128 << m % 4 * 8, c[c.length - 2] = m * 8 >>> 0, c[c.length - 1] = Math.floor(m / 536870912);
-  const d = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21], b = Array.from({ length: 64 }, (l, r) => Math.floor(Math.abs(Math.sin(r + 1)) * 4294967296) >>> 0);
+  const f = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21], b = Array.from({ length: 64 }, (l, r) => Math.floor(Math.abs(Math.sin(r + 1)) * 4294967296) >>> 0);
   let g = 1732584193, e = 4023233417, t = 2562383102, n = 271733878;
   for (let l = 0; l < c.length; l += 16) {
     let r = g, i = e, a = t, u = n;
     for (let h = 0; h < 64; h++) {
       const p = h >> 4;
-      let f, v;
-      p === 0 ? (f = i & a | ~i & u, v = h) : p === 1 ? (f = u & i | ~u & a, v = (5 * h + 1) % 16) : p === 2 ? (f = i ^ a ^ u, v = (3 * h + 5) % 16) : (f = a ^ (i | ~u), v = 7 * h % 16);
-      const y = r + f + b[h] + c[l + v] >>> 0, E = d[p * 4 + h % 4];
+      let d, v;
+      p === 0 ? (d = i & a | ~i & u, v = h) : p === 1 ? (d = u & i | ~u & a, v = (5 * h + 1) % 16) : p === 2 ? (d = i ^ a ^ u, v = (3 * h + 5) % 16) : (d = a ^ (i | ~u), v = 7 * h % 16);
+      const y = r + d + b[h] + c[l + v] >>> 0, E = f[p * 4 + h % 4];
       r = u, u = a, a = i, i = i + (y << E | y >>> 32 - E) >>> 0;
     }
     g = g + r >>> 0, e = e + i >>> 0, t = t + a >>> 0, n = n + u >>> 0;
   }
   return [g, e, t, n].map((l) => Array.from({ length: 4 }, (r, i) => (l >>> i * 8 & 255).toString(16).padStart(2, "0")).join("")).join("");
 }
-const O = ":scope > template[data-villament-repeater-template]", T = "data-villament-repeater-action", K = ':scope > ul.fi-fo-repeater-items, :scope > ul.fi-fo-simple-repeater-items, :scope > table > tbody[x-ref="reorderItems"]', I = ":scope > .fi-fo-repeater-add, :scope > .fi-fo-simple-repeater-add, :scope > .fi-fo-table-repeater-add", V = ".fi-fo-repeater-item-header-end-actions, .fi-fo-simple-repeater-item-actions, .fi-fo-table-repeater-actions", x = "[data-reorder-direction], [x-sortable-handle]", z = ":scope > .fi-fo-repeater-item-content, :scope > .fi-fo-simple-repeater-item-content", R = "data-villament-repeater-pending", k = ":scope > template[data-villament-repeater-slot]", G = {
+const I = ":scope > template[data-villament-repeater-template]", R = "data-villament-repeater-action", K = ':scope > ul.fi-fo-repeater-items, :scope > ul.fi-fo-simple-repeater-items, :scope > table > tbody[x-ref="reorderItems"]', O = ":scope > .fi-fo-repeater-add, :scope > .fi-fo-simple-repeater-add, :scope > .fi-fo-table-repeater-add", X = ".fi-fo-repeater-item-header-end-actions, .fi-fo-simple-repeater-item-actions, .fi-fo-table-repeater-actions", x = "[data-reorder-direction], [x-sortable-handle]", z = ":scope > .fi-fo-repeater-item-content, :scope > .fi-fo-simple-repeater-item-content", S = "data-villament-repeater-pending", L = ":scope > template[data-villament-repeater-slot]", V = {
   generateKey: () => W(),
   // Filament's own md5 when its `support` bundle exposes it (it always
   // does), ours otherwise: never the raw value, or the ids the browser
   // derives would stop matching the ones the server rendered.
   hash: (s) => typeof globalThis.jsMd5 == "function" ? globalThis.jsMd5(s) : J(s)
-}, X = {
+}, Y = {
   /**
    * @param {any} el
    * @param {any} toEl
@@ -94,12 +94,12 @@ const O = ":scope > template[data-villament-repeater-template]", T = "data-villa
    * @param {() => void} skip
    * @param {() => void} [skipChildren]
    */
-  updating(s, o, m, c, d) {
+  updating(s, o, m, c, f) {
     if (typeof s?.hasAttribute == "function") {
       if (s.__livewire_ignore === !0)
         return c();
       if (s.__livewire_ignore_self === !0 && m(), s.__livewire_ignore_children === !0)
-        return d?.();
+        return f?.();
     }
   },
   /**
@@ -112,32 +112,52 @@ const O = ":scope > template[data-villament-repeater-template]", T = "data-villa
   },
   lookahead: !1
 };
-function Q(s, o) {
+function G(s, o) {
   const m = globalThis.Alpine?.morph;
   if (typeof m == "function") {
-    m(s, o, X);
+    m(s, o, Y);
     return;
   }
   s.replaceWith(o);
 }
-function Y(s, o = G) {
+function Q(s, o = V) {
   return function(c) {
-    const d = s(c), { statePath: b, message: g } = c;
+    const f = s(c), { statePath: b, message: g } = c;
     return {
-      ...d,
+      ...f,
       /** @type {?(event: MouseEvent) => void} */
       villamentClickListener: null,
       /** @type {?() => void} */
       villamentRemoveMessageHook: null,
+      /** @type {?(event: PointerEvent) => void} */
+      villamentPressListener: null,
+      /**
+       * The control the pointer went down on, until its click.
+       *
+       * @type {?HTMLElement}
+       */
+      villamentPressed: null,
+      /**
+       * This component's Livewire messages still in flight.
+       *
+       * @type {Set<any>}
+       */
+      villamentInFlight: /* @__PURE__ */ new Set(),
       init() {
-        d.init?.call(this), this.villamentClickListener = (e) => this.villamentHandleClick(e), this.$root.addEventListener("click", this.villamentClickListener, !0), (this.$nextTick ?? ((e) => e()))(() => this.villamentSyncRows()), this.villamentRemoveMessageHook = globalThis.Livewire?.interceptMessage?.(({ message: e, onSuccess: t }) => {
-          e.component.id === this.$wire.$id && t(({ onMorphed: n }) => n(() => {
+        f.init?.call(this), this.villamentClickListener = (e) => this.villamentHandleClick(e), this.$root.addEventListener("click", this.villamentClickListener, !0), this.villamentPressListener = (e) => {
+          this.villamentPressed = e.target instanceof Element ? e.target.closest(`[${R}]`) : null;
+        }, this.$root.addEventListener("pointerdown", this.villamentPressListener, !0), (this.$nextTick ?? ((e) => e()))(() => this.villamentSyncRows()), this.villamentRemoveMessageHook = globalThis.Livewire?.interceptMessage?.(({ message: e, onSuccess: t, onFinish: n, onCancel: l }) => {
+          if (e.component.id !== this.$wire.$id)
+            return;
+          this.villamentInFlight.add(e);
+          const r = () => this.villamentInFlight.delete(e);
+          n?.(r), l?.(r), t(({ onMorphed: i }) => i(() => {
             this.$root.isConnected && this.villamentSyncRows();
           }));
         }) ?? null;
       },
       destroy() {
-        d.destroy?.call(this), this.$root.removeEventListener("click", this.villamentClickListener, !0), this.villamentRemoveMessageHook?.();
+        f.destroy?.call(this), this.$root.removeEventListener("click", this.villamentClickListener, !0), this.$root.removeEventListener("pointerdown", this.villamentPressListener, !0), this.villamentRemoveMessageHook?.();
       },
       /**
        * Drag reorder. Sortable has already moved the element; stock
@@ -147,21 +167,71 @@ function Y(s, o = G) {
        */
       reorder(e) {
         if (!this.villamentMeta()?.actions?.reorder)
-          return d.reorder?.call(this, e);
+          return f.reorder?.call(this, e);
         if (e.target !== this.villamentList())
           return;
         const t = e.target.sortable?.toArray?.() ?? this.villamentItemElements().map((n) => n.getAttribute("x-sortable-item"));
-        this.villamentWrite(L(this.villamentRead(), t)), this.villamentRefresh(), this.finish?.();
+        this.villamentWrite(_(this.villamentRead(), t)), this.villamentRefresh(), this.finish?.();
       },
       /**
        * @param {MouseEvent} event
        */
       villamentHandleClick(e) {
-        const t = (
+        const t = this.villamentPressedControl(e), n = (
           /** @type {?HTMLElement} */
-          e.target instanceof Element ? e.target.closest(`[${T}]`) : null
+          (e.target instanceof Element ? e.target.closest(`[${R}]`) : null) ?? t
         );
-        !t || !this.villamentOwns(t) || (e.preventDefault(), e.stopPropagation(), !(t.hasAttribute("disabled") || t.getAttribute("aria-disabled") === "true") && this.villamentRun(t.getAttribute(T), t));
+        !n || !this.villamentOwns(n) || (e.preventDefault(), e.stopPropagation(), !this.villamentIsDisabled(n) && this.villamentRun(n.getAttribute(R), n));
+      },
+      /**
+       * The control a click was MEANT for, when it landed beside it.
+       *
+       * Pressing a button blurs the field before it; a field with
+       * `live(onBlur: true)` sends its request then, and while that
+       * request is in flight Filament marks every action button busy
+       * (`wire:loading.class="fi-disabled"`), which is
+       * `pointer-events: none`. The pointer comes up on the element
+       * under the button, so the click is dispatched at the nearest
+       * element holding both ends of the press — the button's
+       * wrapper — and named no control: a person typing a name and
+       * pressing "add" had to press twice. The press is remembered on
+       * `pointerdown`, before the blur, and honoured when the click
+       * that ended it landed on an ancestor of that control, inside
+       * the control's own box.
+       *
+       * @param {MouseEvent} event
+       * @returns {?HTMLElement}
+       */
+      villamentPressedControl(e) {
+        const t = this.villamentPressed;
+        if (this.villamentPressed = null, !t?.isConnected || !(e.target instanceof Element) || !e.target.contains(t))
+          return null;
+        const n = t.getBoundingClientRect();
+        return e.clientX >= n.left && e.clientX <= n.right && e.clientY >= n.top && e.clientY <= n.bottom ? t : null;
+      },
+      /**
+       * Whether the control is really disabled, not merely busy.
+       *
+       * Filament's action buttons carry `wire:loading.attr="aria-disabled"`
+       * (and `wire:loading.class="fi-disabled"`): while ANY request of
+       * the component is in flight they read as disabled. Stock's
+       * click is a Livewire request queued behind that one, so a press
+       * still counts; ours runs in the browser and needs no wait at
+       * all. The case that matters: a field with `live(onBlur: true)`
+       * is typed into and "add" is pressed — the press blurs the field,
+       * its request starts before the click lands, and refusing the
+       * busy button swallowed the press.
+       *
+       * Really disabled is `disabled` (stock's disabled button, and
+       * ours from `villamentRefresh()`), or `aria-disabled` while no
+       * request explains it (a disabled button with a tooltip, which
+       * Filament renders without `disabled`).
+       *
+       * @param {HTMLElement} control
+       * @returns {boolean}
+       */
+      villamentIsDisabled(e) {
+        return e.hasAttribute("disabled") ? !0 : e.getAttribute("aria-disabled") !== "true" ? !1 : !(e.hasAttribute("wire:loading.attr") && this.villamentInFlight.size > 0);
       },
       /**
        * @param {?string} operation
@@ -192,8 +262,8 @@ function Y(s, o = G) {
         const n = this.villamentMeta(), l = this.villamentRead();
         if (!n || t && e === null || !C(Object.keys(l).length, n.maxItems))
           return;
-        const { key: r, replacements: i } = S(n.tokens, o.generateKey, o.hash);
-        this.villamentWrite(q(l, r, F(n.state, i), e));
+        const { key: r, replacements: i } = T(n.tokens, o.generateKey, o.hash);
+        this.villamentWrite(N(l, r, D(n.state, i), e));
         const a = this.villamentItemFromTemplate(i);
         return a && (this.villamentMarkRendered(a, r, n), this.villamentInsert(a, e)), this.villamentRefresh(), r;
       },
@@ -201,7 +271,7 @@ function Y(s, o = G) {
        * @param {string} key
        */
       villamentDelete(e) {
-        this.villamentWrite(P(this.villamentRead(), e)), this.villamentItemElement(e)?.remove(), this.villamentRefresh();
+        this.villamentWrite(q(this.villamentRead(), e)), this.villamentItemElement(e)?.remove(), this.villamentRefresh();
       },
       /**
        * @param {string} key
@@ -210,7 +280,7 @@ function Y(s, o = G) {
         const t = this.villamentMeta(), n = this.villamentRead();
         if (!t || !Object.hasOwn(n, e) || !C(Object.keys(n).length, t.maxItems))
           return;
-        const { key: l, replacements: r } = S(t.tokens, o.generateKey, o.hash);
+        const { key: l, replacements: r } = T(t.tokens, o.generateKey, o.hash);
         this.villamentWrite(j(n, e, l));
         const i = this.villamentItemFromTemplate(r);
         return i && (this.villamentMarkRendered(i, l, t), this.villamentInsert(i, null)), this.villamentRefresh(), l;
@@ -221,17 +291,17 @@ function Y(s, o = G) {
        * @param {?HTMLElement} [control]
        */
       villamentMove(e, t, n = null) {
-        const l = this.villamentRead(), r = D(l, e, t);
+        const l = this.villamentRead(), r = F(l, e, t);
         if (r === l)
           return;
         const i = n !== null && document.activeElement === n, a = this.villamentItemElements().map((v) => v.getAttribute("x-sortable-item")), u = Object.keys(l), h = a.length === u.length && a.every((v, y) => v === u[y]);
         this.villamentWrite(r);
-        const p = this.villamentItemElement(e), f = this.villamentList();
+        const p = this.villamentItemElement(e), d = this.villamentList();
         if (!h)
           this.villamentReconcileOrder();
-        else if (p && f) {
+        else if (p && d) {
           const v = this.villamentItemElements(), y = v.indexOf(p);
-          t === "up" ? f.insertBefore(p, v[y - 1]) : f.insertBefore(p, v[y + 1].nextSibling);
+          t === "up" ? d.insertBefore(p, v[y - 1]) : d.insertBefore(p, v[y + 1].nextSibling);
         }
         this.villamentRefresh(), this.villamentAnnounceMove(e), i && p && this.villamentRestoreFocus(p, t);
       },
@@ -404,7 +474,7 @@ function Y(s, o = G) {
           /** @type {HTMLElement} */
           n.cloneNode(t !== null)
         );
-        return this.$root.insertBefore(l, this.villamentChromeAnchor(I)), t ? l.querySelector("tbody") : l;
+        return this.$root.insertBefore(l, this.villamentChromeAnchor(O)), t ? l.querySelector("tbody") : l;
       },
       /**
        * Where stock's chrome after the list starts: the add button,
@@ -460,7 +530,7 @@ function Y(s, o = G) {
        * @returns {?HTMLElement}
        */
       villamentControl(e, t) {
-        return [...e.querySelectorAll(`[${T}="${t}"]`)].find((n) => this.villamentItemOf(n) === e) ?? null;
+        return [...e.querySelectorAll(`[${R}="${t}"]`)].find((n) => this.villamentItemOf(n) === e) ?? null;
       },
       /**
        * Stock's disabled icon button: `disabled`, `aria-disabled` and
@@ -501,11 +571,11 @@ function Y(s, o = G) {
         }
         if (r)
           return;
-        const a = this.villamentTemplateItem()?.querySelector(`[${T}="clone"]`)?.parentElement, u = [...e.querySelectorAll(V)].filter((v) => this.villamentItemOf(v) === e && !v.querySelector(x)).at(-1);
+        const a = this.villamentTemplateItem()?.querySelector(`[${R}="clone"]`)?.parentElement, u = [...e.querySelectorAll(X)].filter((v) => this.villamentItemOf(v) === e && !v.querySelector(x)).at(-1);
         if (!a || !u)
           return;
-        const h = this.villamentParse(A(a.outerHTML, this.villamentRowReplacements(n, t))), f = this.villamentControl(e, "delete")?.parentElement ?? null ?? u.querySelector(":scope > .fi-fo-repeater-item-header-collapsible-actions");
-        h && u.insertBefore(h, f);
+        const h = this.villamentParse(A(a.outerHTML, this.villamentRowReplacements(n, t))), d = this.villamentControl(e, "delete")?.parentElement ?? null ?? u.querySelector(":scope > .fi-fo-repeater-item-header-collapsible-actions");
+        h && u.insertBefore(h, d);
       },
       /**
        * The placeholder key, and the md5 Filament derives a11y ids from,
@@ -535,13 +605,13 @@ function Y(s, o = G) {
           return;
         const u = e.length > 1, h = i.children.length === a.children.length;
         u && !h ? i.insertBefore(a.firstElementChild.cloneNode(!0), i.firstElementChild) : !u && h && i.firstElementChild?.remove();
-        const p = (f) => f?.tagName === "TD" && f.querySelector(`:scope > .fi-fo-table-repeater-actions :is(${x})`) !== null;
-        for (const f of e) {
-          const v = p(f.firstElementChild);
+        const p = (d) => d?.tagName === "TD" && d.querySelector(`:scope > .fi-fo-table-repeater-actions :is(${x})`) !== null;
+        for (const d of e) {
+          const v = p(d.firstElementChild);
           if (u && !v) {
-            const y = f.getAttribute("x-sortable-item") ?? "", E = this.villamentParse(A(r.firstElementChild.outerHTML, this.villamentRowReplacements(t, y)));
-            E && f.insertBefore(E, f.firstElementChild);
-          } else !u && v && f.firstElementChild.remove();
+            const y = d.getAttribute("x-sortable-item") ?? "", E = this.villamentParse(A(r.firstElementChild.outerHTML, this.villamentRowReplacements(t, y)));
+            E && d.insertBefore(E, d.firstElementChild);
+          } else !u && v && d.firstElementChild.remove();
         }
       },
       /**
@@ -550,7 +620,7 @@ function Y(s, o = G) {
        * @param {boolean} isFull
        */
       villamentRefreshAdd(e) {
-        const t = this.$root.querySelector(I);
+        const t = this.$root.querySelector(O);
         if (e) {
           t?.remove();
           return;
@@ -570,12 +640,12 @@ function Y(s, o = G) {
       villamentRefreshDescriptions(e, t) {
         const n = [...this.$root.querySelectorAll(":scope > span[data-reorder-description]")], l = new Map(n.map((a) => [a.getAttribute("data-reorder-description"), a.getAttribute("data-reorder-label")])), i = this.villamentTemplatePart("span[data-reorder-description]")?.getAttribute("data-reorder-label") ?? "";
         n.forEach((a) => a.remove()), e.forEach((a, u) => {
-          const h = a.getAttribute("x-sortable-item") ?? "", p = l.get(h) ?? i, f = document.createElement("span");
-          f.className = "fi-sr-only", f.setAttribute("data-reorder-description", h), f.setAttribute("data-reorder-label", p), f.id = `${this.$root.id}-item-${o.hash(h)}`, f.textContent = t.positionMessage.replace(/:label|:position|:count/g, (v) => ({
+          const h = a.getAttribute("x-sortable-item") ?? "", p = l.get(h) ?? i, d = document.createElement("span");
+          d.className = "fi-sr-only", d.setAttribute("data-reorder-description", h), d.setAttribute("data-reorder-label", p), d.id = `${this.$root.id}-item-${o.hash(h)}`, d.textContent = t.positionMessage.replace(/:label|:position|:count/g, (v) => ({
             ":label": p,
             ":position": String(u + 1),
             ":count": String(e.length)
-          })[v] ?? v), this.$root.appendChild(f);
+          })[v] ?? v), this.$root.appendChild(d);
         });
       },
       /**
@@ -625,7 +695,7 @@ function Y(s, o = G) {
         for (const [i, a] of n.entries()) {
           if (r.has(a) || !e)
             continue;
-          const { replacements: u } = S(e.tokens, o.generateKey, o.hash, a), h = this.villamentItemFromTemplate(u);
+          const { replacements: u } = T(e.tokens, o.generateKey, o.hash, a), h = this.villamentItemFromTemplate(u);
           h && (this.villamentMarkRendered(h, a, e), this.villamentInsert(h, i === 0 ? null : n[i - 1]), i === 0 && this.villamentList()?.insertBefore(h, this.villamentList()?.firstElementChild ?? null), l = !0);
         }
         l && this.villamentRefresh();
@@ -654,7 +724,7 @@ function Y(s, o = G) {
         const l = e.getAttribute("x-sortable-item") ?? "", r = this.villamentContentOf(e);
         if (r) {
           if (this.villamentIsPending(r))
-            this.villamentFillContent(r, l, t), r.removeAttribute(R);
+            this.villamentFillContent(r, l, t), r.removeAttribute(S);
           else if (!r.__villamentAdopted) {
             this.villamentAdopt(e, r, l, t, n);
             return;
@@ -674,7 +744,7 @@ function Y(s, o = G) {
        * @returns {boolean}
        */
       villamentIsPending(e) {
-        return e.tagName === "TR" ? e.querySelector(`:scope > td[${R}]`) !== null : e.hasAttribute(R);
+        return e.tagName === "TR" ? e.querySelector(`:scope > td[${S}]`) !== null : e.hasAttribute(S);
       },
       /**
        * The template item's content, with this row's key. Nested
@@ -692,11 +762,11 @@ function Y(s, o = G) {
         ), r = l ? this.villamentContentOf(l) : null;
         if (!r)
           return;
-        const { replacements: i } = S(n.tokens, o.generateKey, o.hash, t);
+        const { replacements: i } = T(n.tokens, o.generateKey, o.hash, t);
         if (e.tagName === "TR") {
           const { start: a, count: u } = n.rendering?.cells ?? { start: 0, count: 0 }, h = [...r.children].filter((p) => p.tagName === "TD").slice(a, a + u);
-          [...e.querySelectorAll(`:scope > td[${R}]`)].forEach((p, f) => {
-            const v = h[f] ? this.villamentParse(A(h[f].outerHTML, i)) : null;
+          [...e.querySelectorAll(`:scope > td[${S}]`)].forEach((p, d) => {
+            const v = h[d] ? this.villamentParse(A(h[d].outerHTML, i)) : null;
             v && p.replaceWith(v);
           });
         } else
@@ -714,7 +784,7 @@ function Y(s, o = G) {
        */
       villamentMarkRendered(e, t, n) {
         const l = this.villamentContentOf(e);
-        !n.rendering || !l || (l.removeAttribute(R), l.__villamentAdopted = !0, this.villamentRememberUnits(l, t, n));
+        !n.rendering || !l || (l.removeAttribute(S), l.__villamentAdopted = !0, this.villamentRememberUnits(l, t, n));
       },
       /**
        * @param {HTMLElement} item
@@ -773,7 +843,7 @@ function Y(s, o = G) {
        * @returns {Record<string, string>}
        */
       villamentSlotHashes(e) {
-        const t = e.querySelector(k);
+        const t = e.querySelector(L);
         try {
           return JSON.parse(t?.getAttribute("data-villament-repeater-hashes") ?? "{}");
         } catch {
@@ -799,17 +869,17 @@ function Y(s, o = G) {
           const u = this.villamentUnit(e, this.villamentUnitKey(n, t, a.key)), h = this.villamentFirstError(l, `${b}.${t}.${a.path}`, a.nested), p = h ?? "";
           if (!u || (u.__villamentError ?? "") === p)
             continue;
-          let f = h === null ? i ? this.villamentUnit(i, this.villamentUnitKey(n, n.token, a.key))?.outerHTML : null : a.invalid?.split(r.errorSentinel).join(a.html ? h : Z(h));
-          if (!f)
+          let d = h === null ? i ? this.villamentUnit(i, this.villamentUnitKey(n, n.token, a.key))?.outerHTML : null : a.invalid?.split(r.errorSentinel).join(a.html ? h : Z(h));
+          if (!d)
             continue;
-          f = A(f, [[n.token, t]]);
+          d = A(d, [[n.token, t]]);
           const v = (
             /** @type {?HTMLElement} */
-            this.villamentParse(f)
+            this.villamentParse(d)
           );
           if (!v)
             continue;
-          (o.morph ?? Q)(u, v);
+          (o.morph ?? G)(u, v);
           const y = this.villamentUnit(e, this.villamentUnitKey(n, t, a.key));
           y && (y.__villamentError = p);
         }
@@ -848,7 +918,7 @@ function Y(s, o = G) {
       villamentSlotUnits(e) {
         const t = (
           /** @type {?HTMLTemplateElement} */
-          e.querySelector(k)
+          e.querySelector(L)
         );
         return t ? [...t.content.children].filter((n) => n.hasAttribute("wire:partial")) : [];
       },
@@ -893,44 +963,44 @@ function Y(s, o = G) {
 function Z(s) {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
 }
-const _ = /* @__PURE__ */ new WeakMap();
+const k = /* @__PURE__ */ new WeakMap();
 function M(s, o = 0) {
   const m = (
     /** @type {?HTMLTemplateElement} */
-    s.querySelector(O)
+    s.querySelector(I)
   ), c = m?.getAttribute("data-villament-repeater-template-ref");
   if (!m || !c)
     return m;
   if (o > 32)
     return null;
-  let d;
+  let f;
   try {
-    d = JSON.parse(c);
+    f = JSON.parse(c);
   } catch {
     return null;
   }
   let b = s.parentElement?.closest("[data-reorder-owner]") ?? null;
-  for (; b && b.id !== d.ancestor; )
+  for (; b && b.id !== f.ancestor; )
     b = b.parentElement?.closest("[data-reorder-owner]") ?? null;
   const g = b ? M(b, o + 1) : null;
   if (!g)
     return null;
-  const e = _.get(m);
+  const e = k.get(m);
   if (e?.ancestorTemplate === g)
     return e.template;
   const t = $(g);
   if (!t)
     return null;
-  const n = s.id.split(d.item).join(t.token), r = (
+  const n = s.id.split(f.item).join(t.token), r = (
     /** @type {?HTMLTemplateElement} */
-    [...H(g)?.querySelectorAll("[data-reorder-owner]") ?? []].find((h) => h.id === n)?.querySelector(O) ?? null
+    [...H(g)?.querySelectorAll("[data-reorder-owner]") ?? []].find((h) => h.id === n)?.querySelector(I) ?? null
   );
   if (!r)
     return null;
   const i = document.createElement("template");
-  i.innerHTML = r.innerHTML.split(t.token).join(d.item);
+  i.innerHTML = r.innerHTML.split(t.token).join(f.item);
   const a = [...i.content.children].find((h) => h.matches("script[data-villament-repeater-meta]")), u = $(i);
-  return a && u && (a.textContent = JSON.stringify({ ...u, ...d.meta })), _.set(m, { ancestorTemplate: g, template: i }), i;
+  return a && u && (a.textContent = JSON.stringify({ ...u, ...f.meta })), k.set(m, { ancestorTemplate: g, template: i }), i;
 }
 function $(s) {
   const o = [...s?.content.children ?? []].find((m) => m.matches("script[data-villament-repeater-meta]"));
@@ -958,21 +1028,21 @@ function H(s) {
   }
   return null;
 }
-const U = new URL(import.meta.url), N = U.searchParams.get("base");
-if (!N)
+const P = new URL(import.meta.url), U = P.searchParams.get("base");
+if (!U)
   throw new Error("[villament] client-repeater was loaded without its ?base= Filament repeater URL.");
 const { default: ee } = await import(
   /* @vite-ignore */
-  N
+  U
 );
 if (!globalThis.__villamentClientRepeaterHandshake) {
   globalThis.__villamentClientRepeaterHandshake = !0;
-  const s = U.searchParams.get("v") ?? "";
+  const s = P.searchParams.get("v") ?? "";
   globalThis.Livewire?.hook?.("request", ({ options: o }) => {
     o.headers["X-Villament-Client-Repeater"] = s;
   });
 }
-const te = Y(ee);
+const te = Q(ee);
 export {
   te as clientRepeaterFormComponent,
   te as default

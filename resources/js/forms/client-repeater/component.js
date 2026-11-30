@@ -169,6 +169,23 @@ export function createClientRepeaterFormComponent(baseFactory, environment = def
             /** @type {?() => void} */
             villamentRemoveMessageHook: null,
 
+            /** @type {?(event: PointerEvent) => void} */
+            villamentPressListener: null,
+
+            /**
+             * The control the pointer went down on, until its click.
+             *
+             * @type {?HTMLElement}
+             */
+            villamentPressed: null,
+
+            /**
+             * This component's Livewire messages still in flight.
+             *
+             * @type {Set<any>}
+             */
+            villamentInFlight: new Set(),
+
             init() {
                 base.init?.call(this)
 
@@ -177,6 +194,12 @@ export function createClientRepeaterFormComponent(baseFactory, environment = def
                 // Capture: the item header wraps every button in
                 // `x-on:click.stop`, so a bubbling listener would never fire.
                 this.$root.addEventListener('click', this.villamentClickListener, true)
+
+                this.villamentPressListener = (event) => {
+                    this.villamentPressed = event.target instanceof Element ? event.target.closest(`[${ACTION_ATTRIBUTE}]`) : null
+                }
+
+                this.$root.addEventListener('pointerdown', this.villamentPressListener, true)
 
                 // After Alpine has finished initializing this tree: the sync
                 // may remove a row (see `villamentReconcileMembership()`),
@@ -189,10 +212,19 @@ export function createClientRepeaterFormComponent(baseFactory, environment = def
                 // the server added get their content and slots and errors
                 // are re-applied. The same interception Filament's own
                 // reordering uses.
-                this.villamentRemoveMessageHook = globalThis.Livewire?.interceptMessage?.(({ message, onSuccess }) => {
+                this.villamentRemoveMessageHook = globalThis.Livewire?.interceptMessage?.(({ message, onSuccess, onFinish, onCancel }) => {
                     if (message.component.id !== this.$wire.$id) {
                         return
                     }
+
+                    // What `wire:loading` is reacting to: see
+                    // `villamentIsDisabled()`.
+                    this.villamentInFlight.add(message)
+
+                    const settled = () => this.villamentInFlight.delete(message)
+
+                    onFinish?.(settled)
+                    onCancel?.(settled)
 
                     onSuccess(({ onMorphed }) => onMorphed(() => {
                         if (this.$root.isConnected) {
@@ -206,6 +238,7 @@ export function createClientRepeaterFormComponent(baseFactory, environment = def
                 base.destroy?.call(this)
 
                 this.$root.removeEventListener('click', this.villamentClickListener, true)
+                this.$root.removeEventListener('pointerdown', this.villamentPressListener, true)
                 this.villamentRemoveMessageHook?.()
             },
 
@@ -235,7 +268,8 @@ export function createClientRepeaterFormComponent(baseFactory, environment = def
              * @param {MouseEvent} event
              */
             villamentHandleClick(event) {
-                const control = /** @type {?HTMLElement} */ (event.target instanceof Element ? event.target.closest(`[${ACTION_ATTRIBUTE}]`) : null)
+                const pressed = this.villamentPressedControl(event)
+                const control = /** @type {?HTMLElement} */ (event.target instanceof Element ? event.target.closest(`[${ACTION_ATTRIBUTE}]`) : null) ?? pressed
 
                 if (! control || ! this.villamentOwns(control)) {
                     return
@@ -244,11 +278,78 @@ export function createClientRepeaterFormComponent(baseFactory, environment = def
                 event.preventDefault()
                 event.stopPropagation()
 
-                if (control.hasAttribute('disabled') || control.getAttribute('aria-disabled') === 'true') {
+                if (this.villamentIsDisabled(control)) {
                     return
                 }
 
                 this.villamentRun(control.getAttribute(ACTION_ATTRIBUTE), control)
+            },
+
+            /**
+             * The control a click was MEANT for, when it landed beside it.
+             *
+             * Pressing a button blurs the field before it; a field with
+             * `live(onBlur: true)` sends its request then, and while that
+             * request is in flight Filament marks every action button busy
+             * (`wire:loading.class="fi-disabled"`), which is
+             * `pointer-events: none`. The pointer comes up on the element
+             * under the button, so the click is dispatched at the nearest
+             * element holding both ends of the press — the button's
+             * wrapper — and named no control: a person typing a name and
+             * pressing "add" had to press twice. The press is remembered on
+             * `pointerdown`, before the blur, and honoured when the click
+             * that ended it landed on an ancestor of that control, inside
+             * the control's own box.
+             *
+             * @param {MouseEvent} event
+             * @returns {?HTMLElement}
+             */
+            villamentPressedControl(event) {
+                const pressed = this.villamentPressed
+
+                this.villamentPressed = null
+
+                if (! pressed?.isConnected || ! (event.target instanceof Element) || ! event.target.contains(pressed)) {
+                    return null
+                }
+
+                const box = pressed.getBoundingClientRect()
+                const isInside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom
+
+                return isInside ? pressed : null
+            },
+
+            /**
+             * Whether the control is really disabled, not merely busy.
+             *
+             * Filament's action buttons carry `wire:loading.attr="aria-disabled"`
+             * (and `wire:loading.class="fi-disabled"`): while ANY request of
+             * the component is in flight they read as disabled. Stock's
+             * click is a Livewire request queued behind that one, so a press
+             * still counts; ours runs in the browser and needs no wait at
+             * all. The case that matters: a field with `live(onBlur: true)`
+             * is typed into and "add" is pressed — the press blurs the field,
+             * its request starts before the click lands, and refusing the
+             * busy button swallowed the press.
+             *
+             * Really disabled is `disabled` (stock's disabled button, and
+             * ours from `villamentRefresh()`), or `aria-disabled` while no
+             * request explains it (a disabled button with a tooltip, which
+             * Filament renders without `disabled`).
+             *
+             * @param {HTMLElement} control
+             * @returns {boolean}
+             */
+            villamentIsDisabled(control) {
+                if (control.hasAttribute('disabled')) {
+                    return true
+                }
+
+                if (control.getAttribute('aria-disabled') !== 'true') {
+                    return false
+                }
+
+                return ! (control.hasAttribute('wire:loading.attr') && this.villamentInFlight.size > 0)
             },
 
             /**
