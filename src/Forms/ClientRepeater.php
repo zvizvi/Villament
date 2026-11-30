@@ -1147,9 +1147,11 @@ class ClientRepeater extends Repeater
             $bag->add("{$this->getStatePath()}.{$token}.{$field['path']}", self::ERROR_SENTINEL);
         }
 
-        $previous = view()->shared('errors');
+        $factory = view();
+        $hadErrors = array_key_exists('errors', $factory->getShared());
+        $previous = $factory->shared('errors');
 
-        view()->share('errors', (new ViewErrorBag)->put('default', $bag));
+        $factory->share('errors', (new ViewErrorBag)->put('default', $bag));
 
         // Each field alone, through the same `toSchemaHtml()` the item's
         // render uses for it: the variant is exactly that unit, and nothing
@@ -1162,7 +1164,17 @@ class ClientRepeater extends Repeater
                 $html .= ($schema === null ? null : Renderability::findByKey($schema, $field['absoluteKey']))?->toSchemaHtml() ?? '';
             }
         } finally {
-            view()->share('errors', $previous);
+            // Put back exactly what was there. Nothing shared (a render
+            // outside the web middleware: a console command, a mail) must
+            // stay nothing: sharing `null` would leave every later view
+            // with an `$errors` it cannot call `has()` on.
+            if ($hadErrors) {
+                $factory->share('errors', $previous);
+            } else {
+                (function (): void {
+                    unset($this->shared['errors']);
+                })->call($factory);
+            }
         }
 
         return $html;
