@@ -18,6 +18,7 @@ import {
     cloneItem,
     insertItem,
     mapTokens,
+    md5,
     moveItem,
     normalizeItems,
     removeItem,
@@ -76,7 +77,10 @@ const SLOT_SELECTOR = ':scope > template[data-villament-repeater-slot]'
 /** @type {Environment} */
 export const defaultEnvironment = {
     generateKey: () => uuid(),
-    hash: (value) => (typeof globalThis.jsMd5 === 'function' ? globalThis.jsMd5(value) : value),
+    // Filament's own md5 when its `support` bundle exposes it (it always
+    // does), ours otherwise: never the raw value, or the ids the browser
+    // derives would stop matching the ones the server rendered.
+    hash: (value) => (typeof globalThis.jsMd5 === 'function' ? globalThis.jsMd5(value) : md5(value)),
 }
 
 /**
@@ -355,15 +359,29 @@ export function createClientRepeaterFormComponent(baseFactory, environment = def
 
                 const hadFocus = control !== null && document.activeElement === control
 
+                // Whether the rows on screen were in the state's order before
+                // this move. They can lag behind it: a drag that lands while
+                // a request is in flight is put back by that request's morph
+                // until `villamentReconcileOrder()` runs. Swapping with a DOM
+                // neighbour then moves the wrong row.
+                const domKeys = this.villamentItemElements().map((item) => item.getAttribute('x-sortable-item'))
+                const stateKeys = Object.keys(items)
+                const isInSync = domKeys.length === stateKeys.length && domKeys.every((domKey, index) => domKey === stateKeys[index])
+
                 this.villamentWrite(next)
 
                 const element = this.villamentItemElement(key)
                 const list = this.villamentList()
 
-                if (element && list) {
+                if (! isInSync) {
+                    // The state holds the move; the rows follow it.
+                    this.villamentReconcileOrder()
+                } else if (element && list) {
                     const siblings = this.villamentItemElements()
                     const index = siblings.indexOf(element)
 
+                    // In sync, the state's neighbour IS the DOM's, and
+                    // `moveItem()` already refused a move past either end.
                     if (direction === 'up') {
                         list.insertBefore(element, siblings[index - 1])
                     } else {

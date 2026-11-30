@@ -4,6 +4,7 @@ import {
     cloneItem,
     insertItem,
     mapTokens,
+    md5,
     moveItem,
     normalizeItems,
     removeItem,
@@ -11,7 +12,7 @@ import {
     replaceStateTokens,
     replaceTokens,
 } from '../../resources/js/forms/client-repeater/operations.js'
-import { createClientRepeaterFormComponent } from '../../resources/js/forms/client-repeater/component.js'
+import { createClientRepeaterFormComponent, defaultEnvironment } from '../../resources/js/forms/client-repeater/component.js'
 
 const T = 'villament-aaaaaaaaaaaaaaaa-0000'
 const N = 'villament-aaaaaaaaaaaaaaaa-0001'
@@ -175,6 +176,38 @@ function mount({ keys = ['a', 'b'], maxItems = null, actions = {}, hasItemNumber
     }
 }
 
+describe('md5', () => {
+    it('matches PHP\'s md5(), across the padding boundaries and on UTF-8 input', () => {
+        // Every expected value is PHP's own `md5()` of the same string.
+        expect(md5('')).toBe('d41d8cd98f00b204e9800998ecf8427e')
+        expect(md5('abc')).toBe('900150983cd24fb0d6963f7d28e17f72')
+        expect(md5('The quick brown fox jumps over the lazy dog')).toBe('9e107d9d372bb6826bd81d3542a419d6')
+        expect(md5('x'.repeat(55))).toBe('04364420e25c512fd958a70738aa8f72')
+        expect(md5('0b8a3f2e-1c4d-4e5f-8a9b-0c1d2e3f4a5b')).toBe('8fbf9e4f838c6f368e836dca663cc9e3')
+        expect(md5('שלום')).toBe('037f8f18b89a943fc03d827d465ab493')
+    })
+
+    it('is what the default environment hashes with when Filament\'s jsMd5 is missing, never the raw value', () => {
+        const previous = globalThis.jsMd5
+
+        try {
+            delete globalThis.jsMd5
+
+            expect(defaultEnvironment.hash('abc')).toBe('900150983cd24fb0d6963f7d28e17f72')
+
+            globalThis.jsMd5 = (value) => `filament-${value}`
+
+            expect(defaultEnvironment.hash('abc')).toBe('filament-abc')
+        } finally {
+            if (previous === undefined) {
+                delete globalThis.jsMd5
+            } else {
+                globalThis.jsMd5 = previous
+            }
+        }
+    })
+})
+
 describe('clientRepeaterFormComponent', () => {
     beforeEach(() => {
         document.body.innerHTML = ''
@@ -259,6 +292,22 @@ describe('clientRepeaterFormComponent', () => {
         expect(up('a').hasAttribute('aria-disabled')).toBe(false)
         expect(down('b').disabled).toBe(true)
         expect(down('a').disabled).toBe(false)
+    })
+
+    it('follows the state when the rows on screen lag behind its order, instead of moving the wrong row', () => {
+        const repeater = mount({ keys: ['a', 'b', 'c'] })
+
+        // A morph put the rows back in an older order: the state already
+        // says a, c, b while the screen still shows a, b, c.
+        repeater.$wire.set('data.items', { a: { name: 'a' }, c: { name: 'c' }, b: { name: 'b' } }, false)
+
+        // `b` is second on screen, so its "up" button is enabled. In the
+        // state it is last, and moving it up puts it before `c`.
+        repeater.click(':scope > ul > li[x-sortable-item="b"] [data-villament-repeater-action="moveUp"]')
+
+        expect(Object.keys(repeater.state())).toEqual(['a', 'b', 'c'])
+        // A swap with the DOM neighbour would have shown b, a, c.
+        expect(repeater.keys()).toEqual(['a', 'b', 'c'])
     })
 
     it('announces a move in the live region, as stock does', () => {
