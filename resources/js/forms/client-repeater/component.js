@@ -69,12 +69,81 @@ const SLOT_SELECTOR = ':scope > template[data-villament-repeater-slot]'
  * @typedef {object} Environment
  * @property {() => string} generateKey A fresh item key (stock: a v4 UUID).
  * @property {(value: string) => string} hash md5, as Filament derives ids.
+ * @property {(from: HTMLElement, to: HTMLElement) => void} [morph] Brings `from`
+ *   in line with `to` in place. Defaults to `morphElement()`.
  */
 
 /** @type {Environment} */
 export const defaultEnvironment = {
     generateKey: () => uuid(),
     hash: (value) => (typeof globalThis.jsMd5 === 'function' ? globalThis.jsMd5(value) : value),
+}
+
+/**
+ * Alpine's morph, configured the way Livewire morphs a component: matched by
+ * `wire:id` / `wire:key` / `id`, no lookahead, and every `wire:ignore`
+ * flavour honoured. Livewire registers the morph plugin on the Alpine it
+ * ships; without it (never on a Livewire page) the element is replaced.
+ */
+const MORPH_OPTIONS = {
+    /**
+     * @param {any} el
+     * @param {any} toEl
+     * @param {() => void} childrenOnly
+     * @param {() => void} skip
+     * @param {() => void} [skipChildren]
+     */
+    updating(el, toEl, childrenOnly, skip, skipChildren) {
+        if (typeof el?.hasAttribute !== 'function') {
+            return
+        }
+
+        if (el.__livewire_ignore === true) {
+            return skip()
+        }
+
+        if (el.__livewire_ignore_self === true) {
+            childrenOnly()
+        }
+
+        if (el.__livewire_ignore_children === true) {
+            return skipChildren?.()
+        }
+    },
+
+    /**
+     * @param {any} el
+     * @returns {?string|undefined}
+     */
+    key(el) {
+        if (typeof el?.hasAttribute !== 'function') {
+            return undefined
+        }
+
+        if (el.hasAttribute('wire:id')) {
+            return el.getAttribute('wire:id')
+        }
+
+        return el.hasAttribute('wire:key') ? el.getAttribute('wire:key') : el.id
+    },
+
+    lookahead: false,
+}
+
+/**
+ * @param {HTMLElement} from
+ * @param {HTMLElement} to
+ */
+export function morphElement(from, to) {
+    const morph = globalThis.Alpine?.morph
+
+    if (typeof morph === 'function') {
+        morph(from, to, MORPH_OPTIONS)
+
+        return
+    }
+
+    from.replaceWith(to)
 }
 
 /**
@@ -1173,10 +1242,11 @@ export function createClientRepeaterFormComponent(baseFactory, environment = def
 
             /**
              * Draws `$wire.$errors` on the client-rendered fields: a field
-             * with an error swaps in the template's invalid variant (the
+             * with an error is morphed to the template's invalid variant (the
              * exact markup the server renders for an invalid field of that
-             * type) with the real message; a field without one goes back to
-             * the template's normal variant. Untouched while nothing changed.
+             * type) with the real message; a field without one is morphed back
+             * to the template's normal variant. Untouched while nothing
+             * changed.
              *
              * @param {HTMLElement} content
              * @param {string} key
@@ -1208,9 +1278,20 @@ export function createClientRepeaterFormComponent(baseFactory, environment = def
 
                     const fresh = /** @type {?HTMLElement} */ (this.villamentParse(html))
 
-                    if (fresh) {
-                        fresh.__villamentError = signature
-                        target.replaceWith(fresh)
+                    if (! fresh) {
+                        continue
+                    }
+
+                    // Morphed in place, as Livewire would patch a field the
+                    // server rendered: the input under the cursor keeps its
+                    // focus, caret and Alpine state while the error comes
+                    // and goes around it.
+                    ;(environment.morph ?? morphElement)(target, fresh)
+
+                    const current = this.villamentUnit(content, this.villamentUnitKey(meta, key, field.key))
+
+                    if (current) {
+                        current.__villamentError = signature
                     }
                 }
             },

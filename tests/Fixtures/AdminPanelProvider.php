@@ -36,6 +36,7 @@ class AdminPanelProvider extends PanelProvider
                 Pages\RepeaterFormPage::class,
                 Pages\ClientRepeaterVariantsPage::class,
                 Pages\RelationshipRepeaterPage::class,
+                Pages\BuilderRepeaterPage::class,
             ])
             ->resources([
                 TeamResource::class,

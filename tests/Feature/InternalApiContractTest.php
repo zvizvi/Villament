@@ -16,6 +16,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Component as SchemaComponent;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Group as SchemaGroup;
 use Filament\Schemas\Schema;
 use Filament\Support\Assets\AlpineComponent;
 use Filament\Support\Assets\AssetManager;
@@ -500,4 +501,15 @@ it('still swaps in the stock table through EmbeddedTable and names the trigger f
 
     expect(class_exists(EmbeddedTable::class))->toBeTrue('Filament internal API drift: [EmbeddedTable] is gone.')
         ->and($parameters)->toBe(['isReordering']);
+});
+
+it('still keeps a component\'s child components, closures included, in $childComponents', function (): void {
+    // `ClientRepeater::getDefinitionScope()` reads it to tell a schema built
+    // by a closure (which may differ per row) from a fixed one.
+    $component = SchemaGroup::make()->schema(fn (): array => []);
+    $children = (fn (): array => $this->childComponents)->call($component);
+
+    expect(property_exists(SchemaComponent::class, 'childComponents'))
+        ->toBeTrue('Filament internal API drift: property [Component::$childComponents] no longer exists.')
+        ->and($children['default'] ?? null)->toBeInstanceOf(Closure::class);
 });
