@@ -196,7 +196,7 @@ export function createClientRepeaterFormComponent(baseFactory, environment = def
                 this.$root.addEventListener('click', this.villamentClickListener, true)
 
                 this.villamentPressListener = (event) => {
-                    this.villamentPressed = event.target instanceof Element ? event.target.closest(`[${ACTION_ATTRIBUTE}]`) : null
+                    this.villamentPressed = this.villamentControlAt(event)
                 }
 
                 this.$root.addEventListener('pointerdown', this.villamentPressListener, true)
@@ -296,10 +296,14 @@ export function createClientRepeaterFormComponent(baseFactory, environment = def
              * under the button, so the click is dispatched at the nearest
              * element holding both ends of the press — the button's
              * wrapper — and named no control: a person typing a name and
-             * pressing "add" had to press twice. The press is remembered on
-             * `pointerdown`, before the blur, and honoured when the click
-             * that ended it landed on an ancestor of that control, inside
-             * the control's own box.
+             * pressing "add" had to press twice. Every press after it, while
+             * that request is still in flight, never reaches the button at
+             * all, the pointer going down beside it too.
+             *
+             * So a control is found by where the pointer IS
+             * (`villamentControlAt()`), both when it goes down and when the
+             * click comes, and a click is honoured when both name the same
+             * control.
              *
              * @param {MouseEvent} event
              * @returns {?HTMLElement}
@@ -309,14 +313,42 @@ export function createClientRepeaterFormComponent(baseFactory, environment = def
 
                 this.villamentPressed = null
 
-                if (! pressed?.isConnected || ! (event.target instanceof Element) || ! event.target.contains(pressed)) {
+                return pressed?.isConnected && (this.villamentControlAt(event) === pressed) ? pressed : null
+            },
+
+            /**
+             * The control under the pointer: the one the event names, or —
+             * when the event went to an element around it because the
+             * control takes no pointer — the one of ours, inside that
+             * element, whose box holds the point.
+             *
+             * @param {MouseEvent} event
+             * @returns {?HTMLElement}
+             */
+            villamentControlAt(event) {
+                if (! (event.target instanceof Element)) {
                     return null
                 }
 
-                const box = pressed.getBoundingClientRect()
-                const isInside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom
+                const named = /** @type {?HTMLElement} */ (event.target.closest(`[${ACTION_ATTRIBUTE}]`))
 
-                return isInside ? pressed : null
+                if (named) {
+                    return named
+                }
+
+                for (const control of /** @type {NodeListOf<HTMLElement>} */ (event.target.querySelectorAll(`[${ACTION_ATTRIBUTE}]`))) {
+                    if (! this.villamentOwns(control)) {
+                        continue
+                    }
+
+                    const box = control.getBoundingClientRect()
+
+                    if (event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom) {
+                        return control
+                    }
+                }
+
+                return null
             },
 
             /**
