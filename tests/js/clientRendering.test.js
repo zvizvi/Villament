@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createClientRepeaterFormComponent } from '../../resources/js/forms/client-repeater/component.js'
+import { createClientRepeaterFormComponent, morphElement } from '../../resources/js/forms/client-repeater/component.js'
 
 /*
  * Client rendering: the server sends item SHELLS (header + an empty,
@@ -28,7 +28,7 @@ function shell(key, inner) {
     </li>`
 }
 
-function mount({ rows, errors = {} }) {
+function mount({ rows, errors = {}, morph = undefined }) {
     const meta = {
         token: T,
         tokens: [{ token: T, hash: 'h0' }],
@@ -86,6 +86,7 @@ function mount({ rows, errors = {} }) {
     const component = createClientRepeaterFormComponent(() => ({}), {
         generateKey: () => 'new-1',
         hash: (value) => `md5-${value}`,
+        ...(morph ? { morph } : {}),
     })({ statePath: 'data.items', message: '' })
 
     Object.assign(component, { $root: root, $wire })
@@ -186,6 +187,124 @@ describe('client rendering', () => {
         expect(repeater.item('a').querySelector('[data-validation-error]')).toBeNull()
         expect(repeater.item('a').querySelector('input').hasAttribute('aria-invalid')).toBe(false)
         expect(repeater.item('a').querySelector('input').getAttribute('wire:model')).toBe('data.items.a.label')
+    })
+
+    it('morphs the error on and off in place, so the focused input survives', () => {
+        // A structural stand-in for Alpine's morph: same-position elements
+        // are patched (attributes, then children), the rest added or removed.
+        const morph = vi.fn(function patch(from, to) {
+            if (from.nodeType === Node.TEXT_NODE) {
+                from.nodeValue = to.nodeValue
+
+                return
+            }
+
+            for (const { name } of [...from.attributes]) {
+                if (! to.hasAttribute(name)) {
+                    from.removeAttribute(name)
+                }
+            }
+
+            for (const { name, value } of [...to.attributes]) {
+                from.setAttribute(name, value)
+            }
+
+            const toChildren = [...to.childNodes]
+
+            toChildren.forEach((child, index) => {
+                const existing = from.childNodes[index]
+
+                if (existing && existing.nodeName === child.nodeName) {
+                    patch(existing, child)
+                } else if (existing) {
+                    existing.replaceWith(child.cloneNode(true))
+                } else {
+                    from.appendChild(child.cloneNode(true))
+                }
+            })
+
+            while (from.childNodes.length > toChildren.length) {
+                from.lastChild.remove()
+            }
+        })
+
+        const repeater = mount({ rows: [shell('a', slot('a', 'Jane') + content('a', '', { pending: true }))], morph })
+        const wrapper = unitIn(repeater.item('a'), 'label')
+        const input = repeater.item('a').querySelector('input')
+
+        input.focus()
+        repeater.setErrors({ 'data.items.a.label': ['Required.'] })
+        repeater.respond()
+
+        expect(morph).toHaveBeenCalledTimes(1)
+        expect(unitIn(repeater.item('a'), 'label')).toBe(wrapper)
+        expect(repeater.item('a').querySelector('input')).toBe(input)
+        expect(document.activeElement).toBe(input)
+        expect(input.getAttribute('aria-invalid')).toBe('true')
+        expect(repeater.item('a').querySelector('[data-validation-error]').textContent).toBe('Required.')
+
+        // Unchanged errors: nothing is morphed again.
+        repeater.respond()
+
+        expect(morph).toHaveBeenCalledTimes(1)
+
+        repeater.setErrors({})
+        repeater.respond()
+
+        expect(morph).toHaveBeenCalledTimes(2)
+        expect(repeater.item('a').querySelector('input')).toBe(input)
+        expect(document.activeElement).toBe(input)
+        expect(input.hasAttribute('aria-invalid')).toBe(false)
+        expect(repeater.item('a').querySelector('[data-validation-error]')).toBeNull()
+    })
+
+    it('morphs through the Alpine Livewire ships, keyed and honouring wire:ignore like Livewire', () => {
+        const calls = []
+
+        globalThis.Alpine = { morph: (from, to, options) => calls.push({ from, to, options }) }
+
+        try {
+            const from = document.createElement('div')
+            const to = document.createElement('div')
+
+            morphElement(from, to)
+
+            expect(calls).toHaveLength(1)
+            expect(calls[0].from).toBe(from)
+            expect(calls[0].options.lookahead).toBe(false)
+
+            const keyed = document.createElement('div')
+
+            keyed.setAttribute('wire:key', 'k')
+            keyed.id = 'i'
+
+            expect(calls[0].options.key(keyed)).toBe('k')
+
+            keyed.removeAttribute('wire:key')
+
+            expect(calls[0].options.key(keyed)).toBe('i')
+
+            const ignored = document.createElement('div')
+            const skip = vi.fn()
+
+            ignored.__livewire_ignore = true
+            calls[0].options.updating(ignored, to, vi.fn(), skip, vi.fn())
+
+            expect(skip).toHaveBeenCalled()
+        } finally {
+            delete globalThis.Alpine
+        }
+    })
+
+    it('replaces the element when no morph is available', () => {
+        const parent = document.createElement('div')
+        const from = document.createElement('span')
+        const to = document.createElement('em')
+
+        parent.appendChild(from)
+        morphElement(from, to)
+
+        expect(parent.firstElementChild).toBe(to)
     })
 
     it('fills rows the server added between two requests, and leaves the others alone', () => {

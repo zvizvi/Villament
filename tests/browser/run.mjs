@@ -353,6 +353,37 @@ test('client rendering: validation errors come from $wire.$errors, in stock mark
     assert.equal(saved.client_flat[1].label, 'Fixed')
 })
 
+test('client rendering: an error coming and going leaves the focused input in place, as stock\'s morph does', async (page) => {
+    const input = () => items(page, 'client_flat').nth(1).locator('[data-field-wrapper] input').first()
+    // Submits without moving the focus off the field, the way a `live()`
+    // field's own request does while the user is still typing in it.
+    const submitInPlace = async () => {
+        await page.evaluate(() => document.getElementById('save-form').closest('form').requestSubmit())
+        await settle(page)
+    }
+
+    await input().fill('bad')
+    await input().evaluate((element) => {
+        element.__villamentProbe = true
+        element.focus()
+    })
+
+    await submitInPlace()
+
+    assert.equal(await items(page, 'client_flat').nth(1).locator('[data-validation-error]').count(), 1, 'the error is drawn')
+    assert.equal(await input().evaluate((element) => element.__villamentProbe === true && document.activeElement === element), true, 'the same input keeps the focus when the error appears')
+
+    await input().evaluate((element) => {
+        element.value = 'Fixed'
+        element.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+
+    await submitInPlace()
+
+    assert.equal(await items(page, 'client_flat').nth(1).locator('[data-validation-error]').count(), 0, 'the error goes')
+    assert.equal(await input().evaluate((element) => element.__villamentProbe === true && document.activeElement === element), true, 'the same input keeps the focus when the error goes')
+})
+
 test('client rendering: a server unit (visible(fn) on the row) follows the row from its slot', async (page) => {
     for (const name of ['client_items', 'stock_items']) {
         const row = items(page, name).first()
