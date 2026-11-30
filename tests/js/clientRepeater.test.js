@@ -326,6 +326,48 @@ describe('clientRepeaterFormComponent', () => {
         expect(repeater.$wire.set).not.toHaveBeenCalled()
     })
 
+    it('presses a button Livewire marked busy for a request in flight, never one disabled without a request', () => {
+        const repeater = mount({ keys: ['a'] })
+        const add = repeater.root.querySelector(':scope > .fi-fo-repeater-add button')
+
+        add.setAttribute('wire:loading.attr', 'aria-disabled')
+        add.setAttribute('aria-disabled', 'true')
+
+        repeater.click(':scope > .fi-fo-repeater-add button')
+        expect(repeater.keys()).toEqual(['a'])
+
+        // A blur's request leaves before the click lands.
+        repeater.component.villamentInFlight.add({})
+        repeater.click(':scope > .fi-fo-repeater-add button')
+        expect(repeater.keys()).toEqual(['a', 'new-1'])
+    })
+
+    it('runs the button the pointer went down on when the click lands on its wrapper (pointer-events: none while busy)', () => {
+        const repeater = mount({ keys: ['a'] })
+        const wrapper = repeater.root.querySelector(':scope > .fi-fo-repeater-add')
+        const add = wrapper.querySelector('button')
+
+        add.getBoundingClientRect = () => ({ left: 10, right: 50, top: 10, bottom: 30 })
+        repeater.component.villamentInFlight.add({})
+        add.setAttribute('wire:loading.attr', 'aria-disabled')
+        add.setAttribute('aria-disabled', 'true')
+
+        const press = (x, y) => {
+            add.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+            wrapper.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y }))
+        }
+
+        press(100, 100)
+        expect(repeater.keys()).toEqual(['a'])
+
+        press(20, 20)
+        expect(repeater.keys()).toEqual(['a', 'new-1'])
+
+        // The press is spent: a later click beside it adds nothing.
+        wrapper.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }))
+        expect(repeater.keys()).toEqual(['a', 'new-1'])
+    })
+
     it('takes a drag reorder from Sortable instead of calling the server', () => {
         const repeater = mount({ keys: ['a', 'b', 'c'] })
         const list = repeater.root.querySelector(':scope > ul')

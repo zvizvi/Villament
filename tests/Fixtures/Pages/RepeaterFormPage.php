@@ -68,6 +68,8 @@ class RepeaterFormPage extends Page
                 static::fieldsRepeater(Repeater::class, 'stock_fields'),
                 static::tableRepeater(ClientRepeater::class, 'client_table'),
                 static::tableRepeater(Repeater::class, 'stock_table'),
+                static::blurRepeater(ClientRepeater::class, 'client_blur'),
+                static::blurRepeater(Repeater::class, 'stock_blur'),
             ]);
     }
 
@@ -107,6 +109,27 @@ class RepeaterFormPage extends Page
                 Toggle::make('toggle')->default(true),
                 ToggleButtons::make('toggle_buttons')->options($options)->default('b'),
                 Select::make('select')->native()->options($options)->default('b'),
+            ]);
+    }
+
+    /**
+     * A row field that reaches the server when it loses focus: typing into it
+     * and then pressing "add" sends that request between the press and the
+     * click, which marks every action button busy for its duration.
+     *
+     * @param  class-string<Repeater>  $class
+     */
+    public static function blurRepeater(string $class, string $name): Repeater
+    {
+        return $class::make($name)
+            ->defaultItems(1)
+            ->table([
+                TableColumn::make('Name'),
+                TableColumn::make('Mother'),
+            ])
+            ->schema([
+                TextInput::make('name'),
+                TextInput::make('mother')->live(onBlur: true),
             ]);
     }
 

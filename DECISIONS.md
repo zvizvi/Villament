@@ -826,6 +826,14 @@ Tests: `tests/js/anchorPanel.test.js` (fixed, below and end-aligned, RTL, the st
 - **The md5 fallback is an md5.** The default environment hashed with `window.jsMd5`, which Filament's `support` bundle always exposes, and fell back to the raw value. A raw value would derive ids (`aria-describedby`, the reorder descriptions) that never match the server's. The fallback is now `md5()` in `operations.js` (RFC 1321 over UTF-8), tested against PHP's own `md5()` across the padding boundaries and on Hebrew.
 
 **Considered and dropped: a `wire:click` fallback on the structural buttons.** The review asked whether the buttons could keep their `wire:click`, so they would still work if the module failed to load. They could not. `x-load` (async-alpine) sets `_x_ignore` on the repeater's root until its module has loaded, and leaves it there when the load fails, so nothing in the subtree is initialized, a `wire:click` included. A stock `Repeater` whose asset is missing is just as inert. The handshake already covers what can be covered (rows rendered whole for a client that is not there), so the buttons stay as they were.
+## 2026-11-30 — A press on a busy button is honoured (`live(onBlur: true)` in a row)
+
+Reported from an app: type into a row field that is `live(onBlur: true)` (a mother's name on a prayer-names list), press "add" — nothing; a second press adds. Two things in Filament's button stand between the press and the click, both of them while ANY request of the component is in flight: `wire:loading.attr="aria-disabled"`, which the delegated click handler read as disabled, and `wire:loading.class="fi-disabled"`, which is `pointer-events: none`. The press blurs the field, its request leaves before the pointer comes up, the button stops taking the pointer, and the click is dispatched at the button's wrapper — naming no control at all. Stock's click would be a Livewire request queued behind the blur's, so being busy is no reason to refuse ours, which needs no server.
+
+- The control is remembered on `pointerdown` (before the blur) and honoured when the click that ends the press lands on an ancestor of it, inside its own box (`villamentPressedControl()`).
+- `aria-disabled` refuses a press only when no request explains it: the component counts its own messages in flight (`interceptMessage`'s `onFinish` / `onCancel`), and a button carrying `wire:loading.attr` with a message in flight is busy, not disabled. `disabled` always refuses — stock's disabled button and ours from `villamentRefresh()` both carry it.
+- Browser scenario: the request is held 400 ms and the pointer is held down 150 ms, as a person's is. `locator.click()` cannot reproduce it: Playwright waits for `aria-disabled` to clear.
+
 ## Verified Filament v5 internal API map (§4.1, §4.8)
 
 Verified against **filament/filament v5.6.8** + **livewire/livewire v4.3.3** by reading installed vendor source on 2026-07-15. Paths relative to `vendor/filament/`.

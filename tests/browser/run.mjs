@@ -992,6 +992,41 @@ test('a tab that changes the table swaps the island in place, never reloading th
     assert.equal(await page.locator('[data-villament] [data-villament-mount]').count(), 1, 'one island: the replaced app was torn down')
 })
 
+test('typing into a live(onBlur) field and pressing add adds a row on the first press', async (page) => {
+    const rows = (name) => repeater(page, name).locator(':scope > table > tbody > tr[x-sortable-item]')
+
+    // The blur's request must still be in flight when the click lands, as
+    // on a real server: Livewire marks every action button busy
+    // (`wire:loading.attr="aria-disabled"`) until it answers.
+    await page.route(/\/livewire[^/]*\/update/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 400))
+        await route.continue()
+    })
+
+    // Where the button is BEFORE the field loses focus: a raw mouse press,
+    // as a person makes it. (`locator.click()` would wait for the button to
+    // stop being busy, which is exactly what a person does not do.)
+    await addButton(page, 'client_blur').scrollIntoViewIfNeeded()
+    const box = await addButton(page, 'client_blur').boundingBox()
+
+    await rows('client_blur').nth(0).locator('input').nth(1).click()
+    await page.keyboard.type('Sarah')
+    // A person holds the button down for a moment: long enough for the
+    // blur's request to leave before the click lands.
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { delay: 150 })
+
+    await eventually(() => rows('client_blur').count(), 2, 'the first press added the row')
+    await settle(page)
+    await page.unroute(/\/livewire[^/]*\/update/)
+
+    assert.equal(await rows('client_blur').count(), 2, 'the blur\'s answer kept the added row')
+
+    const saved = await save(page)
+
+    assert.equal(saved.client_blur.length, 2)
+    assert.equal(saved.client_blur[0].mother, 'Sarah')
+})
+
 test('the page is not a secure context, as on a plain-HTTP site, and adding a row still works', async (page, requests) => {
     assert.equal(await page.evaluate(() => globalThis.isSecureContext), false, 'the suite must run outside a secure context')
     assert.equal(await page.evaluate(() => typeof globalThis.crypto.randomUUID), 'undefined')
