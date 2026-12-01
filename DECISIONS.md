@@ -834,6 +834,14 @@ Reported from an app: type into a row field that is `live(onBlur: true)` (a moth
 - `aria-disabled` refuses a press only when no request explains it: the component counts its own messages in flight (`interceptMessage`'s `onFinish` / `onCancel`), and a button carrying `wire:loading.attr` with a message in flight is busy, not disabled. `disabled` always refuses — stock's disabled button and ours from `villamentRefresh()` both carry it.
 - Browser scenario: the request is held 400 ms and the pointer is held down 150 ms, as a person's is; then two more presses while the request is still in flight, each adding a row at once. `locator.click()` cannot reproduce it: Playwright waits for `aria-disabled` to clear.
 
+## 2026-12-01 — Bulk actions lose stock's `x-show`; `deferLoading()` leaves the first page out (Filament 5.12.3, Livewire 4.4.10)
+
+Two reports from an app on Filament 5.12.2, both reproduced on 0.0.37.
+
+**A `BulkActionGroup` opened on an empty menu.** `BulkAction::getExtraAttributes()` adds `x-cloak` and `x-show="getSelectedRecordsCount()"`, and `ActionTriggerSerializer` handed the developer's `extraAttributes()` to the island as they were. `getSelectedRecordsCount()` is a function of stock's `filamentTable` Alpine component, which the island is not: Alpine warned `getSelectedRecordsCount is not defined` and the item stayed `display: none`. The serializer now drops that pair from a `BulkAction` (only when the `x-show` is exactly stock's, so a developer's own is kept); the island already shows a bulk action only while records are selected (the `bulk` flag).
+
+**`deferLoading()` was ignored.** `getVillamentTableConfig()` always inlined the first page, so the query ran before the page was sent. Now `initialData` is null for a table that is `lazyLoaded()` (5.12's name; `isLoadingDeferred()` on an older 5.x), and the island fetches the first page from the data endpoint once it is mounted — stock's `wire:init="loadTable"`. Until it arrives the table is LOADING, never empty: the empty state is held back (`isAwaitingFirstPage`) and the table pulses, or shows `loadingSkeleton()` after its delay, through the same `isBusy` path any fetch uses. A reordering page still inlines nothing and fetches nothing (the island is hidden then).
+
 ## Verified Filament v5 internal API map (§4.1, §4.8)
 
 Verified against **filament/filament v5.6.8** + **livewire/livewire v4.3.3** by reading installed vendor source on 2026-07-15. Paths relative to `vendor/filament/`.

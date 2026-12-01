@@ -422,6 +422,35 @@ describe('action trigger variants', function (): void {
             ->and($delete['label'])->toBe('Delete selected');
     });
 
+    it('drops the x-show and x-cloak BulkAction adds, and keeps the developer\'s own attributes', function (): void {
+        // Stock's `x-show="getSelectedRecordsCount()"` calls a function of its
+        // table Alpine component, which the island is not: the item came out
+        // hidden and the group opened empty. The island shows bulk actions
+        // only while records are selected anyway.
+        UserResource::$headerActions = fn (): array => [
+            BulkAction::make('archiveSelected')
+                ->extraAttributes(['data-test' => 'archive'])
+                ->action(fn () => null),
+        ];
+
+        $delete = tableActionsConfig()['schema']['actions']['bulk'][0]['actions'][0];
+        $archive = tableActionsConfig()['schema']['actions']['header'][0];
+
+        expect($delete['extraAttributes'])->toBe([])
+            ->and($archive['extraAttributes'])->toBe(['data-test' => 'archive']);
+    });
+
+    it('keeps an x-show the developer wrote on a bulk action', function (): void {
+        UserResource::$headerActions = fn (): array => [
+            BulkAction::make('archiveSelected')
+                ->extraAttributes(['x-show' => 'open'])
+                ->action(fn () => null),
+        ];
+
+        expect(tableActionsConfig()['schema']['actions']['header'][0]['extraAttributes'])
+            ->toMatchArray(['x-show' => 'open']);
+    });
+
     it('renders an uncolored dropdown item with no color classes at all', function (): void {
         UserResource::$headerActions = fn (): array => [
             ActionGroup::make([

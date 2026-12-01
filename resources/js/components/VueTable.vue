@@ -491,8 +491,24 @@ onMounted(adoptNativeSlots)
 // A restored island took its state from the URL (the server never saw this
 // visit), while the rows inlined in its config are the first render's: fetch
 // the rows the state names.
+/**
+ * `deferLoading()` / `lazyLoaded()`: the page came without the first page of
+ * records (`initialData` is null), and the island fetches it once mounted -
+ * stock's `wire:init="loadTable"`. Until it arrives the table is loading,
+ * never empty: no empty state is shown for records nobody has asked for.
+ * (Also null while the stock table reorders, when the island is hidden and
+ * fetches nothing.)
+ */
+const isAwaitingFirstPage = ref(props.config.initialData == null && ! props.config.isReordering)
+
+watch(isLoading, (loading) => {
+    if (! loading && fetchCount.value > 0) {
+        isAwaitingFirstPage.value = false
+    }
+})
+
 onMounted(() => {
-    if (state.wasRestoredFromUrl) {
+    if (state.wasRestoredFromUrl || isAwaitingFirstPage.value) {
         fetchNow()
     }
 })
@@ -1444,7 +1460,7 @@ function recordCellClasses(column, cellValue = null) {
             :class="{
                 'fi-ta-ctn-with-header': hasHeaderContainer,
                 // The skeleton replaces the whole-table pulse, as in stock.
-                'fi-loading': isBusy && ! schema.loadingSkeleton,
+                'fi-loading': (isBusy || isAwaitingFirstPage) && ! schema.loadingSkeleton,
             }"
         >
             <!-- BeforeContent filters teleport here (stock: sibling before .fi-ta-main). -->
@@ -2123,7 +2139,7 @@ function recordCellClasses(column, cellValue = null) {
                         table has records.
                     -->
                     <div
-                        v-show="! hasRecords"
+                        v-show="! hasRecords && ! isAwaitingFirstPage"
                         data-villament-empty-state-outlet="empty-state"
                     />
 

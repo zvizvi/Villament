@@ -1055,6 +1055,44 @@ test('the page is not a secure context, as on a plain-HTTP site, and adding a ro
     assert.equal(saved.client_flat.length, 3)
 })
 
+test('a BulkActionGroup opens with its actions showing, once records are selected', async (page) => {
+    const warnings = []
+
+    page.on('console', (message) => /getSelectedRecordsCount/.test(message.text()) && warnings.push(message.text()))
+
+    await page.goto(`${baseUrl}/admin/users/vue`)
+    await settle(page)
+
+    await page.locator('[data-villament] .fi-ta-record-checkbox').first().check()
+    await page.getByRole('button', { name: 'Bulk actions' }).first().click()
+
+    const remove = page.locator('[data-villament] .fi-dropdown-list-item').filter({ hasText: 'Delete selected' })
+
+    await remove.waitFor({ state: 'visible' })
+    assert.equal(await remove.getAttribute('x-show'), null, 'stock\'s x-show is not carried into the island')
+    assert.deepEqual(warnings, [], 'Alpine evaluated nothing it does not have')
+})
+
+test('deferLoading(): the page comes without records, the island fetches them, and no empty state shows meanwhile', async (page) => {
+    // (That the page load carries no records is `LazyLoadedTableTest`'s.)
+    // The first page is held back, so the time before it arrives is seen.
+    await page.route(/\/villament\/.*\/data/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 600))
+        await route.continue()
+    })
+
+    await page.goto(`${baseUrl}/admin/users/lazy`)
+    await page.waitForSelector('[data-villament] table')
+
+    assert.equal(await page.locator('[data-villament] tbody tr.fi-ta-row:not(.fi-ta-row-not-reorderable)').count(), 0, 'no records before the fetch')
+    assert.equal(await page.locator('[data-villament-empty-state-outlet]').isVisible(), false, 'not empty: loading')
+
+    await page.waitForSelector('[data-villament] tbody tr.fi-ta-row:not(.fi-ta-row-not-reorderable)')
+    await page.unroute(/\/villament\/.*\/data/)
+
+    assert.ok(await page.locator('[data-villament] tbody tr.fi-ta-row:not(.fi-ta-row-not-reorderable)').count() > 0, 'the island fetched the first page')
+})
+
 const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP ${host} 127.0.0.1`] })
 let failures = 0
 

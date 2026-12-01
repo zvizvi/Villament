@@ -6,6 +6,7 @@ namespace Zvizvi\Villament\Concerns;
 
 use Closure;
 use Filament\Resources\Resource;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -224,7 +225,11 @@ trait InteractsWithVillamentIsland
             // fetched for it, which matters because stock reorders with
             // pagination off.
             'isReordering' => $isReordering,
-            'initialData' => $isReordering ? null : $this->getVillamentInitialData(),
+            // `deferLoading()` / `lazyLoaded()`: the page is sent without the
+            // records, and the island asks the data endpoint for the first
+            // page once it is mounted - stock's `wire:init="loadTable"`. The
+            // query then runs after the page is on screen, not before it.
+            'initialData' => ($isReordering || $this->isVillamentTableLazyLoaded($table)) ? null : $this->getVillamentInitialData(),
             'state' => [
                 'sort' => $this->tableSort,
                 // Post-`mountInteractsWithTable()`, so it already carries the
@@ -256,6 +261,16 @@ trait InteractsWithVillamentIsland
                 'columns' => $this->tableColumns,
             ],
         ];
+    }
+
+    /**
+     * Whether the table's first page is left out of the page load. Filament
+     * 5.12 renamed `deferLoading()` to `lazyLoaded()`; an older 5.x has only
+     * the first.
+     */
+    protected function isVillamentTableLazyLoaded(Table $table): bool
+    {
+        return method_exists($table, 'isLazyLoaded') ? $table->isLazyLoaded() : $table->isLoadingDeferred();
     }
 
     /**

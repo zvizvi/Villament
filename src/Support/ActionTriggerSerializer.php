@@ -6,6 +6,7 @@ namespace Zvizvi\Villament\Support;
 
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
 use Filament\Support\Enums\IconPosition;
 use Filament\Support\Enums\IconSize;
 use Filament\Support\Enums\Size;
@@ -96,9 +97,33 @@ final class ActionTriggerSerializer
             'url' => $isAnchor ? $url : null,
             'newTab' => $isAnchor && $newTab,
             'wireNavigate' => $isAnchor && ! $newTab && FilamentView::hasSpaMode($url),
-            'extraAttributes' => $action->getExtraAttributes(),
+            'extraAttributes' => $this->extraAttributes($action),
             ...$this->attributes($action, $view, $isDisabled),
         ];
+    }
+
+    /**
+     * The developer's `extraAttributes()`, less what `BulkAction` adds of its
+     * own: `x-show="getSelectedRecordsCount()"` and `x-cloak`. Those read a
+     * function of stock's table Alpine component, which the island is not;
+     * Alpine then warns `getSelectedRecordsCount is not defined` and hides
+     * the trigger, so a `BulkActionGroup` opened on an empty menu. The island
+     * already shows a bulk action only while records are selected (the
+     * `bulk` flag, see `ActionSerializer`).
+     *
+     * @return array<mixed>
+     */
+    private function extraAttributes(Action $action): array
+    {
+        $attributes = $action->getExtraAttributes();
+
+        if ((! $action instanceof BulkAction) || (($attributes['x-show'] ?? null) !== 'getSelectedRecordsCount()')) {
+            return $attributes;
+        }
+
+        unset($attributes['x-show'], $attributes['x-cloak']);
+
+        return $attributes;
     }
 
     /**
