@@ -48,6 +48,12 @@ class UserResource extends Resource
     /** Test seam: flips the table into `groupsOnly()` mode for the groups-only tests. */
     public static bool $groupsOnly = false;
 
+    /** Test seam: `readOnly()` (Filament 5.12.1+). */
+    public static bool $readOnly = false;
+
+    /** Test seam: gives `logins_count` a closure `action()`, so its cells become buttons. */
+    public static bool $loginsCountAction = false;
+
     /** Test seam: hides the grouping settings selector (`groupingSettingsHidden()`). */
     public static bool $groupingSettingsHidden = false;
 
@@ -230,6 +236,7 @@ class UserResource extends Resource
         }
 
         return $table
+            ->readOnly(static::$readOnly)
             ->columns([
                 ...(static::$stackedImages ? [
                     ImageColumn::make('team_avatars')
@@ -298,6 +305,7 @@ class UserResource extends Resource
                 ViewColumn::make('email')
                     ->view('fixtures.columns.user-email'),
                 TextColumn::make('logins_count')
+                    ->action(static::$loginsCountAction ? fn () => null : null)
                     ->summarize([
                         Sum::make(),
                         Average::make(),

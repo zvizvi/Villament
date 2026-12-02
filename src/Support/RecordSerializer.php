@@ -218,7 +218,10 @@ final class RecordSerializer
         bool $recordUrlNewTab,
         ?string $recordAction,
     ): array {
-        $columnAction = $column->getAction();
+        // A `readOnly()` table (Filament 5.12.1+) drops the column's action
+        // here, as stock's cell render does; `getAction()` alone ignores it,
+        // and `callTableColumnAction()` would refuse the click anyway.
+        $columnAction = $table->isReadOnly() ? null : $column->getAction();
         $columnUrl = $column->getUrl();
 
         // Stock's gate on BOTH interactive wrappers.
