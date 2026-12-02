@@ -17,6 +17,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Facades\FilamentAsset;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\ViewErrorBag;
+use Illuminate\View\Factory as ViewFactory;
 use Livewire\LivewireManager;
 use ReflectionFunction;
 use WeakMap;
@@ -1147,7 +1148,10 @@ class ClientRepeater extends Repeater
             $bag->add("{$this->getStatePath()}.{$token}.{$field['path']}", self::ERROR_SENTINEL);
         }
 
-        $factory = view();
+        // The concrete factory: `getShared()` and the protected `$shared`
+        // the restore below unsets are not on the contract `view()` returns.
+        /** @var ViewFactory $factory */
+        $factory = app('view');
         $hadErrors = array_key_exists('errors', $factory->getShared());
         $previous = $factory->shared('errors');
 

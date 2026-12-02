@@ -264,13 +264,12 @@ trait InteractsWithVillamentIsland
     }
 
     /**
-     * Whether the table's first page is left out of the page load. Filament
-     * 5.12 renamed `deferLoading()` to `lazyLoaded()`; an older 5.x has only
-     * the first.
+     * Whether the table's first page is left out of the page load
+     * (`lazyLoaded()`, formerly `deferLoading()`).
      */
     protected function isVillamentTableLazyLoaded(Table $table): bool
     {
-        return method_exists($table, 'isLazyLoaded') ? $table->isLazyLoaded() : $table->isLoadingDeferred();
+        return $table->isLazyLoaded();
     }
 
     /**
