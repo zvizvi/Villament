@@ -24,13 +24,12 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                # Every minor `^5.10` allows (AGENTS.md §6). Add a line for
-                # each new Filament minor.
-                filament: ['5.10.*', '5.11.*', '5.12.*']
-                php: ['8.3']
-                include:
-                    - filament: '5.12.*'
-                      php: '8.4'
+                # Every minor the constraint allows (AGENTS.md §6). `^5.12.1`
+                # because everything older carries security advisories
+                # Composer refuses to install (DECISIONS 2026-12-02). Add a
+                # line for each new Filament minor.
+                filament: ['5.12.*']
+                php: ['8.3', '8.4']
 
         steps:
             - uses: actions/checkout@v5

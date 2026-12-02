@@ -12,7 +12,7 @@ After the initial page load, all table interactions — sorting, pagination, glo
 |---|---|
 | PHP | `^8.3` |
 | Laravel | `^12.0` |
-| Filament | `^5.10` (no upper bound; `InternalApiContractTest` guards the internal APIs) |
+| Filament | `^5.12.1` (no upper bound; `InternalApiContractTest` guards the internal APIs). Older 5.x carries security advisories |
 | Vue | `^3.5` (bundled, no host-app requirement) |
 
 ## Roadmap
@@ -205,7 +205,7 @@ npm test            # Vitest
 npm run test:browser # Playwright: the ClientRepeater and relation manager suites against the fixture app (needs npm run build)
 ```
 
-`dist/` is committed, so Composer users need no build step. After a change under `resources/js`, run `npm ci && npm run build` and commit `dist/` with it. CI rebuilds from `package-lock.json` and fails when the committed `dist/` differs. CI also runs Pest, PHPStan and the browser suite on every Filament minor `^5.10` allows (`.github/workflows/tests.yml`).
+`dist/` is committed, so Composer users need no build step. After a change under `resources/js`, run `npm ci && npm run build` and commit `dist/` with it. CI rebuilds from `package-lock.json` and fails when the committed `dist/` differs. CI also runs Pest, PHPStan and the browser suite on every Filament minor the constraint allows (`.github/workflows/tests.yml`).
 
 Design decisions and every internal Filament API the package touches are logged in [DECISIONS.md](DECISIONS.md). Understood-but-unscheduled work lives in [BACKLOG.md](BACKLOG.md). The full spec lives in [AGENTS.md](AGENTS.md).
 
