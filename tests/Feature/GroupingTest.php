@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Filament\Actions\Action;
+use Illuminate\Database\Eloquent\Factories\Sequence;
+use Illuminate\Support\Number;
 use Livewire\Features\SupportTesting\Testable;
 use Zvizvi\Villament\Support\SchemaSerializer;
 use Zvizvi\Villament\Tests\Fixtures\Models\Team;
@@ -313,6 +315,14 @@ it('serializes group keys and titles from closures, without the label prefix', f
 it('computes groupsOnly summaries through the group query closures', function (): void {
     UserResource::$groupsOnly = true;
 
+    // A group whose sum always passes 1,000, so the thousands separator the
+    // summary prints is checked on every run, not only when the random
+    // fixture data happens to cross it.
+    User::factory()
+        ->count(15)
+        ->sequence(fn (Sequence $sequence): array => ['name' => "Zed {$sequence->index}"])
+        ->create(['logins_count' => 100, 'is_banned' => false, 'status' => 'active']);
+
     try {
         $summaries = getJson('/admin/villament/users/data'.'?grouping=initial')->assertOk()->json('summaries');
 
@@ -328,8 +338,9 @@ it('computes groupsOnly summaries through the group query closures', function ()
                 ->whereRaw('upper(substr(name, 1, 1)) = ?', [$row['key']])
                 ->sum('logins_count');
 
+            // The summary prints the sum as the column formats it (`1,500`).
             expect($row['heading'])->toBe("Starts with {$row['key']}")
-                ->and($row['cells']['logins_count'])->toContain((string) $expected);
+                ->and($row['cells']['logins_count'])->toContain(Number::format((float) $expected));
         }
     } finally {
         UserResource::$groupsOnly = false;
