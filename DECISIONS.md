@@ -842,6 +842,31 @@ Two reports from an app on Filament 5.12.2, both reproduced on 0.0.37.
 
 **`deferLoading()` was ignored.** `getVillamentTableConfig()` always inlined the first page, so the query ran before the page was sent. Now `initialData` is null for a table that is `lazyLoaded()` (5.12's name; `isLoadingDeferred()` on an older 5.x), and the island fetches the first page from the data endpoint once it is mounted — stock's `wire:init="loadTable"`. Until it arrives the table is LOADING, never empty: the empty state is held back (`isAwaitingFirstPage`) and the table pulses, or shows `loadingSkeleton()` after its delay, through the same `isBusy` path any fetch uses. A reordering page still inlines nothing and fetches nothing (the island is hidden then).
 
+## 2026-12-02 — Filament 5.12.4: `^5.12.1` for security, `readOnly()` on cells, and why `main`'s CI was red
+
+`main`'s CI had been red since 2026-11-30, for four unrelated reasons. CI resolves the newest packages on every run, so a Filament release can turn it red without a commit.
+
+1. **Every Filament release below 5.12.1 now carries security advisories.** Packagist reported 18 of them on 2026-11-21 and 2026-11-28, among them:
+   - mounted action authorization bypass (`PKSA-xr2x-4r3c-vyzp`, `-tpx2-95gx-cb2w`, `-np4m-hwxw-9pty`);
+   - RichEditor XSS (`PKSA-2w2n-n82j-hmx2`, `-7wxf-hrmk-xkm8`);
+   - bundled Livewire requests mixing panel tenancy context (`PKSA-wry4-pzwr-3r84`);
+   - hidden pivot attributes exposed (`PKSA-c22q-2jy3-vw17`);
+   - private RichEditor attachments exposed (`PKSA-x99b-t2jn-wjv2`).
+
+   Composer refuses to install an affected version, so the 5.10 and 5.11 jobs failed while resolving. **The constraint is now `^5.12.1`** and the matrix is 5.12 on PHP 8.3 and 8.4. This supersedes 2026-10-20's `^5.10`. It is the condition 2026-11-22 named for raising the floor: not convenience, but a supported version that is no longer safe to install.
+2. **PHPStan: two findings, both in Villament's own code.**
+   - `ClientRepeater::renderInvalidVariants()` (from 2026-11-30) read `getShared()` and the protected `$shared` through `view()`, which is typed as the contract. It now types the concrete `Illuminate\View\Factory`.
+   - `isVillamentTableLazyLoaded()` kept a `method_exists()` guard that every supported version satisfies.
+3. **A flaky test, not a Filament change.** `GroupingTest`'s groups-only summary test compared the raw sum with the rendered summary, which prints the column's formatting (`1,500`). It failed whenever the random `logins_count` put a group past 1,000: on PHP 8.4 and not on 8.3, in the same run. It now compares with `Number::format()` and seeds a group that always passes 1,000.
+4. **`Table::readOnly()` (new in 5.12.1, `Table\Concerns\CanBeReadOnly`)** turns every action of the table off. Record, bulk, toolbar, header and empty-state actions, the record action, selection (through `isSelectionEnabled()`) and reordering all reach the island through getters that honour it. A column's own `action()` does not: stock's cell render drops it by hand (`$table->isReadOnly() ? null : $column->getAction()`), while `Column::getAction()` ignores it. So the island drew the cell as a button that `callTableColumnAction()` then refused. `RecordSerializer::cellInteraction()` now applies the same guard. `ReadOnlyTableTest` covers the cell, with stock's HTML as the reference, and every other action. It fails without the fix.
+
+**Compatibility, 5.12.0 → 5.12.4** (Livewire 4.4.11, Laravel 12.75):
+- **Tests:** Pest 716, PHPStan clean and the browser suite 28/28 on both **5.12.1** (the floor) and 5.12.4. Vitest 382.
+- **Markup:** the same fixture table, normalized, is **identical** between 5.12.0 and 5.12.4, for stock and for the island.
+- **Loading states:** spinners visible, as before.
+- **Actions bridge:** 5.12.1's rework of action mounting (`InteractsWithActions`: authorization re-checked on restore, the table record refreshed per call) passes through the bridge unchanged, browser deletes included.
+- **Benchmark:** 5.12.1 vs 5.12.4, A-B-B-A, 2k rows, 4 runs each. Time ratio 1.71x vs 1.73x, payload ratio 5.22x vs 5.21x. Speed-neutral. Absolute times are not comparable with 2026-11-22's container.
+
 ## Verified Filament v5 internal API map (§4.1, §4.8)
 
 Verified against **filament/filament v5.6.8** + **livewire/livewire v4.3.3** by reading installed vendor source on 2026-07-15. Paths relative to `vendor/filament/`.
