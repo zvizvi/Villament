@@ -61,6 +61,31 @@ A table with `->reorderable('sort')` keeps working: the island shows Filament's 
 
 Dragging rows is not rebuilt in Vue. While reordering, stock turns off sorting, grouping, record actions and pagination anyway, so there is nothing for the island to speed up there.
 
+### Resizable columns
+
+Off by default. Turned on for a panel, people drag the border between two column headers to resize the column before it, and double-click the border to hand the column back to its natural width:
+
+```php
+VillamentPlugin::make()->resizableColumns()
+```
+
+`resizableColumns()` also takes a bool or a closure. A single List page, relation manager or `ManageRelatedRecords` page decides for itself by overriding `hasVillamentResizableColumns(): bool`, whatever the panel says.
+
+- **A panel or a page that does not opt in is not touched.** The dragging and its styles are a file of their own (`dist/components/resizable-columns.js`, about 2 KB gzipped), registered `loadedOnRequest()` and imported by the island only where the feature is on. Off, the page carries no script, no style and no attribute for it, and the width store is never asked.
+- **Opted in, a table nobody resized is laid out as before.** Only a column somebody dragged gets a width. The others keep the automatic layout, `->width()` and `->grow()` included, and the table keeps its own width.
+- **No markup is added.** The widths are rules keyed by the per-column classes the cells already carry (`fi-ta-header-cell-{column}` / `fi-ta-cell-{column}`), so they survive every re-render. A column dragged narrower than its content clips it, the search field or header filter under its heading included. The handle is a zone, the few pixels either side of a border, not an element. It mirrors under RTL.
+- **A press on a border never sorts**, neither the release of a drag nor a double click.
+- **Limits.** 40px to 1200px by default. Override `getVillamentColumnWidthLimits()` on the host for others.
+- **Where the widths are kept.** In the session, beside Filament's column manager state, written by one renderless Livewire call when a drag ends. Nothing morphs and the island does not refetch. To keep them elsewhere (on the user, say), bind your own `Zvizvi\Villament\Contracts\ColumnWidthStore`:
+
+  ```php
+  $this->app->bind(ColumnWidthStore::class, UserColumnWidthStore::class);
+  ```
+
+  The store is handed widths already narrowed to the table's own columns and clamped to the limits.
+
+Not covered: the stock table shown while records are being reordered, keyboard resizing, and a summary row whose content is wider than the width its column was dragged to (the column then stays as wide as that content). Run `php artisan filament:assets` after updating the package, as for any Filament asset.
+
 ## Relation managers
 
 A relation manager opts in the same way a List page does — swap its parent class:
@@ -200,7 +225,7 @@ composer install && npm ci
 composer test       # Pest (Testbench, in-memory SQLite)
 composer analyse    # PHPStan level 6
 composer format     # Pint
-npm run build       # Vite → dist/ (island bundle + the ClientRepeater Alpine component)
+npm run build       # Vite → dist/ (island bundle + the ClientRepeater Alpine component + the resizable-columns module)
 npm test            # Vitest
 npm run test:browser # Playwright: the ClientRepeater and relation manager suites against the fixture app (needs npm run build)
 ```

@@ -399,6 +399,27 @@ export function useLivewireBridge(options) {
     }
 
     /**
+     * Keeps the widths the columns were dragged to (resizable columns). A
+     * renderless call: nothing morphs and the island does not refetch.
+     *
+     * @param {Record<string, number>} widths The FULL list, by column key.
+     * @returns {void}
+     */
+    function saveColumnWidths(widths) {
+        const wire = wireFor(livewireId)
+
+        if (! wire) {
+            return
+        }
+
+        try {
+            wire.updateVillamentColumnWidths(widths)
+        } catch {
+            // Never break the island on a mid-teardown component.
+        }
+    }
+
+    /**
      * Every selectable record key for the current filter/search state, from
      * Filament's own `getAllSelectableTableRecordKeys()`. Stock calls exactly
      * this when "select all" cannot use inversion tracking (`selectCurrentPageOnly()`
@@ -607,6 +628,7 @@ export function useLivewireBridge(options) {
         mountTableAction,
         getAllSelectableRecordKeys,
         applyColumnManager,
+        saveColumnWidths,
         resetColumnManager,
         getTableColumns,
         destroy,

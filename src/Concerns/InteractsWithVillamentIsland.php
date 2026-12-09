@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Zvizvi\Villament\Concerns;
 
 use Closure;
+use Filament\Facades\Filament;
 use Filament\Resources\Resource;
+use Filament\Support\Facades\FilamentAsset;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Renderless;
+use Zvizvi\Villament\Contracts\ColumnWidthStore;
 use Zvizvi\Villament\Support\ActionPayloadCompactor;
 use Zvizvi\Villament\Support\FilterIndicatorSerializer;
 use Zvizvi\Villament\Support\RecordSerializer;
@@ -17,6 +21,7 @@ use Zvizvi\Villament\Support\RequestStateValidator;
 use Zvizvi\Villament\Support\SchemaSerializer;
 use Zvizvi\Villament\Support\SummarySerializer;
 use Zvizvi\Villament\Support\ToolbarRenderHooks;
+use Zvizvi\Villament\VillamentPlugin;
 
 /**
  * What every island host shares — a List page ({@see HasVillamentTable}), a
@@ -133,6 +138,97 @@ trait InteractsWithVillamentIsland
     }
 
     /**
+     * Whether this island's columns can be resized by dragging the edge of a
+     * header cell. The panel's answer (`VillamentPlugin::resizableColumns()`)
+     * unless a host overrides it for itself.
+     */
+    public function hasVillamentResizableColumns(): bool
+    {
+        $panel = Filament::getCurrentOrDefaultPanel();
+
+        if (! $panel?->hasPlugin('villament')) {
+            return false;
+        }
+
+        $plugin = $panel->getPlugin('villament');
+
+        return $plugin instanceof VillamentPlugin && $plugin->hasResizableColumns();
+    }
+
+    /**
+     * The narrowest and the widest a column may be dragged to, in pixels.
+     *
+     * @return array{0: int, 1: int}
+     */
+    protected function getVillamentColumnWidthLimits(): array
+    {
+        return [40, 1200];
+    }
+
+    /**
+     * What the island needs to offer the resizing, or null where it is off -
+     * and then the island does nothing at all for it.
+     *
+     * @return array{src: string, widths: \stdClass, minWidth: int, maxWidth: int}|null
+     */
+    protected function getVillamentResizableColumnsConfig(): ?array
+    {
+        if (! $this->hasVillamentResizableColumns()) {
+            return null;
+        }
+
+        [$minWidth, $maxWidth] = $this->getVillamentColumnWidthLimits();
+
+        return [
+            'src' => FilamentAsset::getScriptSrc('resizable-columns', 'zvizvi/villament'),
+            // An object on the wire even when empty.
+            'widths' => (object) $this->sanitizeVillamentColumnWidths(
+                app(ColumnWidthStore::class)->get($this),
+            ),
+            'minWidth' => $minWidth,
+            'maxWidth' => $maxWidth,
+        ];
+    }
+
+    /**
+     * Keep the widths the columns were dragged to. Called by the island when
+     * a drag ends, with the FULL list: a column left out is back to its
+     * natural width.
+     *
+     * @param  array<array-key, mixed>  $widths
+     */
+    #[Renderless]
+    public function updateVillamentColumnWidths(array $widths): void
+    {
+        abort_unless($this->hasVillamentResizableColumns(), 403);
+
+        app(ColumnWidthStore::class)->put($this, $this->sanitizeVillamentColumnWidths($widths));
+    }
+
+    /**
+     * Only this table's own columns, only whole pixels inside the limits.
+     *
+     * @param  array<array-key, mixed>  $widths
+     * @return array<string, int>
+     */
+    protected function sanitizeVillamentColumnWidths(array $widths): array
+    {
+        [$minWidth, $maxWidth] = $this->getVillamentColumnWidthLimits();
+        $columns = $this->getTable()->getColumns();
+        $sanitized = [];
+
+        foreach ($widths as $name => $width) {
+            if (! is_string($name) || ! array_key_exists($name, $columns) || ! is_numeric($width)) {
+                continue;
+            }
+
+            $sanitized[$name] = max($minWidth, min($maxWidth, (int) round((float) $width)));
+        }
+
+        return $sanitized;
+    }
+
+    /**
      * The island reflects its full state (including perPage and per-column
      * searches) into the query string, but Filament's own `#[Url]` hydration
      * only covers sort/search/filters. Apply the remaining whitelisted URL
@@ -218,6 +314,10 @@ trait InteractsWithVillamentIsland
             // Page-level too, and for the same reason: which header/toolbar
             // render hooks have something registered for THIS page class.
             'renderHooks' => ToolbarRenderHooks::presentFor(static::class),
+            // Null unless the panel (or this host) opted in to resizable
+            // columns - and then the island neither loads nor draws anything
+            // for it. Outside `schema`, so it never moves the schema hash.
+            'resizableColumns' => $this->getVillamentResizableColumnsConfig(),
             'schema' => $schema,
             // While the stock table reorders, the island is hidden and its
             // config is never read again (it sits inside `wire:ignore`, so the

@@ -1093,6 +1093,94 @@ test('deferLoading(): the page comes without records, the island fetches them, a
     assert.ok(await page.locator('[data-villament] tbody tr.fi-ta-row:not(.fi-ta-row-not-reorderable)').count() > 0, 'the island fetched the first page')
 })
 
+test('resizable columns: off, nothing is loaded; on, a dragged width holds, survives a reload and resets on a double click', async (page) => {
+    const moduleRequests = []
+    page.on('request', (request) => {
+        if (request.url().includes('resizable-columns')) {
+            moduleRequests.push(request.url())
+        }
+    })
+
+    const box = (selector) => page.locator(`[data-villament] ${selector}`).first().evaluate((element) => {
+        const rect = element.getBoundingClientRect()
+
+        return { left: rect.left, right: rect.right, width: rect.width, y: rect.top + rect.height / 2 }
+    })
+    const header = 'th.fi-ta-header-cell-name'
+    const cell = 'td.fi-ta-cell-name'
+
+    // A page that did not opt in: no module, no attribute, no style.
+    await page.goto(`${baseUrl}/admin/users/vue`)
+    await settle(page)
+    await page.waitForSelector(`[data-villament] ${header}`)
+    await page.waitForTimeout(300)
+
+    assert.deepEqual(moduleRequests, [], 'the module is never requested')
+    assert.equal(await page.locator('[data-villament-resizable]').count(), 0)
+    assert.equal(await page.locator('style[data-villament-resizable-styles]').count(), 0)
+
+    const natural = await box(header)
+
+    // The same table, opted in: untouched until somebody drags.
+    await page.goto(`${baseUrl}/admin/users/resizable`)
+    await settle(page)
+    await page.waitForSelector('[data-villament-resizable]')
+
+    assert.equal(moduleRequests.length, 1, 'the module is requested once')
+    assert.equal(Math.round((await box(header)).width), Math.round(natural.width), 'the default width is the same as without the feature')
+
+    const drag = async (by) => {
+        const start = await box(header)
+
+        await page.mouse.move(start.right - 2, start.y)
+        await page.mouse.down()
+        await page.mouse.move(start.right - 2 + by / 2, start.y, { steps: 4 })
+        await page.mouse.move(start.right - 2 + by, start.y, { steps: 4 })
+        await page.mouse.up()
+        await page.waitForTimeout(150)
+
+        return start
+    }
+
+    const before = await drag(90)
+    const wider = await box(header)
+
+    assert.ok(Math.abs(wider.width - (before.width + 90)) <= 2, `wider by the drag: ${before.width} -> ${wider.width}`)
+    assert.ok(Math.abs((await box(cell)).width - wider.width) <= 1, 'the body cells follow the header')
+    assert.equal(new URL(page.url()).searchParams.get('sort'), null, 'the drag did not sort')
+
+    // Narrower than its content: the column gives way and clips.
+    await drag(-(wider.width - 60))
+    const narrow = await box(header)
+
+    assert.ok(Math.abs(narrow.width - 60) <= 2, `held at 60px: ${narrow.width}`)
+    assert.ok(Math.abs((await box(cell)).width - 60) <= 2, 'the body cells are held too')
+
+    // Stored: the next load starts from it.
+    await page.waitForTimeout(400)
+    await page.reload()
+    await settle(page)
+    await page.waitForSelector('[data-villament-resizable]')
+
+    assert.ok(Math.abs((await box(header)).width - 60) <= 2, 'the width survived the reload')
+
+    // A double click on the border hands the column back.
+    const stored = await box(header)
+
+    await page.mouse.dblclick(stored.right - 2, stored.y)
+    await page.waitForTimeout(200)
+
+    assert.ok(Math.abs((await box(header)).width - natural.width) <= 2, 'back to the natural width')
+    assert.equal(new URL(page.url()).searchParams.get('sort'), null, 'the double click did not sort')
+
+    await page.waitForTimeout(400)
+    await page.reload()
+    await settle(page)
+    await page.waitForSelector('[data-villament-resizable]')
+
+    assert.ok(Math.abs((await box(header)).width - natural.width) <= 2, 'and stays there after a reload')
+})
+
 const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP ${host} 127.0.0.1`] })
 let failures = 0
 

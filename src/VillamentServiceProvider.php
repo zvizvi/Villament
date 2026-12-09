@@ -34,6 +34,9 @@ final class VillamentServiceProvider extends PackageServiceProvider
             );
         });
 
+        // Only ever resolved for a table that opted in to resizable columns.
+        $this->app->bindIf(Contracts\ColumnWidthStore::class, Support\SessionColumnWidthStore::class);
+
         $this->app->bind(RecordSerializer::class, function (): RecordSerializer {
             return new RecordSerializer($this->columnSerializerChain());
         });
@@ -71,6 +74,12 @@ final class VillamentServiceProvider extends PackageServiceProvider
             // `ClientRepeater`'s Alpine component, loaded on demand by `x-load`
             // exactly like Filament's own `repeater` component.
             Support\Assets\ContentHashedAlpineComponent::make('client-repeater', __DIR__.'/../dist/components/client-repeater.js'),
+            // Resizable columns (`VillamentPlugin::resizableColumns()`): an ES
+            // module the island imports only where the feature is on. Never
+            // in the page of a panel that did not opt in.
+            Support\Assets\ContentHashedJs::make('resizable-columns', __DIR__.'/../dist/components/resizable-columns.js')
+                ->module()
+                ->loadedOnRequest(),
         ], package: 'zvizvi/villament');
     }
 }

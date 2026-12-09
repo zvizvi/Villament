@@ -4,7 +4,7 @@
     "type": "module",
     "scripts": {
         "dev": "vite build --watch",
-        "build": "vite build && vite build --config vite.client-repeater.config.js",
+        "build": "vite build && vite build --config vite.client-repeater.config.js && vite build --config vite.resizable-columns.config.js",
         "test": "vitest run",
         "test:watch": "vitest",
         "test:browser": "node tests/browser/run.mjs"

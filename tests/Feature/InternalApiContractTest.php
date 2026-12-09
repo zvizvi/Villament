@@ -50,6 +50,8 @@ $methodContract = [
     [ListRecords::class, 'getTable'],
     [ListRecords::class, 'content'],
     [ListRecords::class, 'getTabsContentComponent'],
+    // Resizable columns: the session store keys off the column manager's key.
+    [ListRecords::class, 'getTableColumnsSessionKey'],
     [ListRecords::class, 'getAllTableSummaryQuery'],
     [ListRecords::class, 'getPageTableSummaryQuery'],
     [ListRecords::class, 'getTableSummarySelectedState'],
