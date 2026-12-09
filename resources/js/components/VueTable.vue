@@ -11,6 +11,7 @@ import { useSelection } from '../composables/useSelection.js'
 import { useGroupCollapse } from '../composables/useGroupCollapse.js'
 import { formatString, resolveStrings } from '../support/strings.js'
 import { resolveCellComponent } from '../support/cellRegistry.js'
+import { useResizableColumns } from '../support/resizableColumns.js'
 import TrustedIcon from './TrustedIcon.js'
 import TableHeader from './TableHeader.vue'
 import NativeSlot from './NativeSlot.vue'
@@ -513,7 +514,21 @@ onMounted(() => {
     }
 })
 
+// Resizable columns: a no-op unless the config carries the opt-in, and then
+// the module is imported from its own file.
+let destroyResizableColumns = () => {}
+
+onMounted(() => {
+    destroyResizableColumns = useResizableColumns({
+        config: props.config.resizableColumns ?? null,
+        rootElement: props.rootElement,
+        columns: (schema.columns ?? []).map((column) => column.key),
+        onChange: (widths) => bridge.saveColumnWidths(widths),
+    })
+})
+
 onBeforeUnmount(() => {
+    destroyResizableColumns()
     clearTimeout(loadingSkeletonTimer)
     pendingCalls.destroy()
     bridge.destroy()
@@ -1755,6 +1770,7 @@ function recordCellClasses(column, cellValue = null) {
                                         v-for="column in visibleColumns"
                                         :key="column.key"
                                         class="fi-ta-cell"
+                                        :data-villament-column="column.key"
                                         :class="
                                             column.individuallySearchable
                                                 ? ['fi-ta-individual-search-cell', `fi-ta-individual-search-cell-${kebab(column.key)}`]

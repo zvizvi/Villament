@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Zvizvi\Villament;
 
+use Closure;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
 use Illuminate\Support\Facades\Route;
@@ -12,9 +13,32 @@ use Zvizvi\Villament\Http\Controllers\TableDataController;
 
 final class VillamentPlugin implements Plugin
 {
+    private bool|Closure $hasResizableColumns = false;
+
     public static function make(): static
     {
         return app(self::class);
+    }
+
+    /**
+     * Let people drag the edges of an island table's column headers to
+     * resize its columns, on every island of this panel. Off by default, and
+     * a panel that leaves it off ships nothing for it: no script, no styles,
+     * no stored state, the columns sized exactly as before.
+     *
+     * A single page or relation manager decides for itself by overriding
+     * `hasVillamentResizableColumns()`.
+     */
+    public function resizableColumns(bool|Closure $condition = true): static
+    {
+        $this->hasResizableColumns = $condition;
+
+        return $this;
+    }
+
+    public function hasResizableColumns(): bool
+    {
+        return (bool) value($this->hasResizableColumns);
     }
 
     public function getId(): string

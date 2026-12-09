@@ -39,6 +39,7 @@ use Zvizvi\Villament\Tests\Fixtures\Models\User;
 use Zvizvi\Villament\Tests\Fixtures\Resources\Users\Pages\EditUser;
 use Zvizvi\Villament\Tests\Fixtures\Resources\Users\Pages\LazyVueListUsers;
 use Zvizvi\Villament\Tests\Fixtures\Resources\Users\Pages\ListUsers;
+use Zvizvi\Villament\Tests\Fixtures\Resources\Users\Pages\ResizableVueListUsers;
 use Zvizvi\Villament\Tests\Fixtures\Resources\Users\Pages\VueListUsers;
 
 class UserResource extends Resource
@@ -471,6 +472,7 @@ class UserResource extends Resource
             'index' => ListUsers::route('/'),
             'vue' => VueListUsers::route('/vue'),
             'lazy' => LazyVueListUsers::route('/lazy'),
+            'resizable' => ResizableVueListUsers::route('/resizable'),
             'edit' => EditUser::route('/{record}/edit'),
         ];
     }
