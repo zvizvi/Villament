@@ -192,6 +192,14 @@ final class RequestStateValidator
         $validated = [];
 
         foreach ($filters as $filterName => $state) {
+            // The island encodes a filter whose whole state is an empty array
+            // (a date range picker before anything is picked, say) as a bare
+            // `filters[name]=`, which PHP parses as an empty string: it is
+            // an empty state, not a malformed one.
+            if ($state === null || $state === '') {
+                $state = [];
+            }
+
             if (! is_array($state)) {
                 $this->reject("filters.{$filterName}", 'Filter state must be an array of form values.');
             }

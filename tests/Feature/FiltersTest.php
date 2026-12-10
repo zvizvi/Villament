@@ -132,6 +132,20 @@ describe('endpoint filter application', function (): void {
             ->and($response->json('indicators'))->toBeEmpty();
     });
 
+    it('treats a filter sent as a bare empty value as an empty state', function (): void {
+        User::factory()->count(2)->create(['status' => 'archived']);
+        $total = User::query()->where('is_banned', false)->count();
+
+        $response = getJson('/admin/villament/users/data?filters[created_from]=&filters[status][value]=')->assertOk();
+
+        expect($response->json('meta.total'))->toBe($total)
+            ->and($response->json('indicators'))->toBeEmpty();
+    });
+
+    it('still rejects a filter state that is a non-empty scalar', function (): void {
+        getJson('/admin/villament/users/data?filters[status]=archived')->assertUnprocessable();
+    });
+
     it('emits search indicators for global and per-column searches, like stock', function (): void {
         User::factory()->create(['name' => 'Indicator Target']);
 
