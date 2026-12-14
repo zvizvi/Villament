@@ -27,6 +27,16 @@ describe('infinite scroll', function (): void {
         expect(livewire(VueListUsers::class)->instance()->getVillamentTableConfig()['infiniteScroll'])->toBeFalse();
     });
 
+    it('follows the config when the panel says nothing, and a call on the panel wins over it', function (): void {
+        config()->set('villament.infinite_scroll', true);
+
+        expect(livewire(VueListUsers::class)->instance()->getVillamentTableConfig()['infiniteScroll'])->toBeTrue();
+
+        villamentPlugin()->infiniteScroll(false);
+
+        expect(livewire(VueListUsers::class)->instance()->getVillamentTableConfig()['infiniteScroll'])->toBeFalse();
+    });
+
     it('asks a closure on every page load', function (): void {
         $isOn = false;
         villamentPlugin()->infiniteScroll(function () use (&$isOn): bool {

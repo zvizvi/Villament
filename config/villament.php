@@ -30,6 +30,23 @@ return [
     'relation_manager_url_state' => false,
 
     /*
+     * Let people drag the edges of an island table's column headers to
+     * resize its columns, on every panel. `VillamentPlugin::resizableColumns()`
+     * on a panel wins over this, and a single page or relation manager can
+     * decide for itself by overriding `hasVillamentResizableColumns()`.
+     */
+    'resizable_columns' => false,
+
+    /*
+     * Load the next batch of records as the person scrolls to the end of an
+     * island table, in place of the page links, on every panel.
+     * `VillamentPlugin::infiniteScroll()` on a panel wins over this, and a
+     * single page or relation manager can decide for itself by overriding
+     * `hasVillamentInfiniteScroll()`.
+     */
+    'infinite_scroll' => false,
+
+    /*
      * Custom column serializers, PREPENDED to the built-in chain
      * (text/badge, icon, image, html fallback). Each class must implement
      * \Zvizvi\Villament\Support\ColumnSerializers\ColumnSerializer.
