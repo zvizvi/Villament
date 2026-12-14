@@ -36,6 +36,18 @@ describe('resizable columns', function (): void {
             ->and($component->html())->not->toContain('resizable-columns');
     });
 
+    it('follows the config when the panel says nothing, and a call on the panel wins over it', function (): void {
+        config()->set('villament.resizable_columns', true);
+
+        expect(livewire(VueListUsers::class)->instance()->getVillamentTableConfig()['resizableColumns'])->not->toBeNull();
+
+        /** @var VillamentPlugin $plugin */
+        $plugin = Filament::getCurrentOrDefaultPanel()->getPlugin('villament');
+        $plugin->resizableColumns(false);
+
+        expect(livewire(VueListUsers::class)->instance()->getVillamentTableConfig()['resizableColumns'])->toBeNull();
+    });
+
     it('never puts the module in the page as a script, opted in or not', function (): void {
         turnOnResizableColumns();
 

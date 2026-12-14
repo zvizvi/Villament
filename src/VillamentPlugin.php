@@ -13,9 +13,11 @@ use Zvizvi\Villament\Http\Controllers\TableDataController;
 
 final class VillamentPlugin implements Plugin
 {
-    private bool|Closure $hasResizableColumns = false;
+    /** Null follows `config('villament.resizable_columns')`. */
+    private bool|Closure|null $hasResizableColumns = null;
 
-    private bool|Closure $hasInfiniteScroll = false;
+    /** Null follows `config('villament.infinite_scroll')`. */
+    private bool|Closure|null $hasInfiniteScroll = null;
 
     public static function make(): static
     {
@@ -28,8 +30,9 @@ final class VillamentPlugin implements Plugin
      * a panel that leaves it off ships nothing for it: no script, no styles,
      * no stored state, the columns sized exactly as before.
      *
-     * A single page or relation manager decides for itself by overriding
-     * `hasVillamentResizableColumns()`.
+     * Without this call the panel follows `config('villament.resizable_columns')`;
+     * a call wins over the config. A single page or relation manager decides
+     * for itself by overriding `hasVillamentResizableColumns()`.
      */
     public function resizableColumns(bool|Closure $condition = true): static
     {
@@ -40,7 +43,7 @@ final class VillamentPlugin implements Plugin
 
     public function hasResizableColumns(): bool
     {
-        return (bool) value($this->hasResizableColumns);
+        return (bool) value($this->hasResizableColumns ?? config('villament.resizable_columns', false));
     }
 
     /**
@@ -49,8 +52,9 @@ final class VillamentPlugin implements Plugin
      * panel. Off by default. A closure is asked on every page load, so the
      * answer may depend on the tenant or the person.
      *
-     * A single page or relation manager decides for itself by overriding
-     * `hasVillamentInfiniteScroll()`.
+     * Without this call the panel follows `config('villament.infinite_scroll')`;
+     * a call wins over the config. A single page or relation manager decides
+     * for itself by overriding `hasVillamentInfiniteScroll()`.
      */
     public function infiniteScroll(bool|Closure $condition = true): static
     {
@@ -61,7 +65,7 @@ final class VillamentPlugin implements Plugin
 
     public function hasInfiniteScroll(): bool
     {
-        return (bool) value($this->hasInfiniteScroll);
+        return (bool) value($this->hasInfiniteScroll ?? config('villament.infinite_scroll', false));
     }
 
     public function getId(): string
