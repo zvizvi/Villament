@@ -430,5 +430,135 @@ describe('useTableData', () => {
 
         data.destroy()
     })
+
+    describe('infinite mode', () => {
+        /**
+         * @param {number} page
+         * @param {number} lastPage
+         * @param {object} [extra]
+         */
+        function pageResponse(page, lastPage, extra = {}) {
+            return jsonResponse({
+                records: [{ key: `r${page}a`, cells: {}, actions: { edit: {} } }, { key: `r${page}b`, cells: {}, actions: { edit: { label: 'Own' } } }],
+                actionDefaults: { edit: { label: `Edit ${page}`, color: 'gray' } },
+                meta: { paginated: true, currentPage: page, perPage: 2, total: lastPage * 2, lastPage, from: 1, to: 2 },
+                ...extra,
+            })
+        }
+
+        function initialPage(lastPage = 3) {
+            return {
+                records: [{ key: 'r1a', cells: {}, actions: { edit: {} } }, { key: 'r1b', cells: {}, actions: { edit: {} } }],
+                actionDefaults: { edit: { label: 'Edit 1' } },
+                meta: { paginated: true, currentPage: 1, perPage: 2, total: lastPage * 2, lastPage, from: 1, to: 2 },
+            }
+        }
+
+        it('appends the next page, with each record carrying its own actions whole', async () => {
+            fetchMock.mockResolvedValueOnce(pageResponse(2, 3))
+
+            const state = makeState()
+            const data = useTableData(ENDPOINT, state, { schemaVersion: 'v1', infinite: true, initialData: initialPage() })
+
+            expect(data.actionDefaults.value).toEqual({})
+            expect(data.records.value[0].actions.edit.label).toBe('Edit 1')
+            expect(data.hasMore.value).toBe(true)
+
+            await data.loadMore()
+
+            expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get('page')).toBe('2')
+            expect(state.page.value).toBe(1)
+            expect(data.records.value.map((record) => record.key)).toEqual(['r1a', 'r1b', 'r2a', 'r2b'])
+            expect(data.records.value[2].actions.edit).toEqual({ label: 'Edit 2', color: 'gray' })
+            expect(data.records.value[3].actions.edit).toEqual({ label: 'Own', color: 'gray' })
+
+            data.destroy()
+        })
+
+        it('stops asking once the last page is in', async () => {
+            fetchMock.mockResolvedValueOnce(pageResponse(2, 2))
+
+            const data = useTableData(ENDPOINT, makeState(), { schemaVersion: 'v1', infinite: true, initialData: initialPage(2) })
+
+            await data.loadMore()
+            expect(data.hasMore.value).toBe(false)
+
+            await data.loadMore()
+            expect(fetchMock).toHaveBeenCalledTimes(1)
+
+            data.destroy()
+        })
+
+        it('re-reads every loaded page on a quiet refetch, so the place is kept', async () => {
+            fetchMock
+                .mockResolvedValueOnce(pageResponse(2, 3))
+                .mockResolvedValueOnce(pageResponse(1, 3))
+                .mockResolvedValueOnce(pageResponse(2, 3))
+
+            const data = useTableData(ENDPOINT, makeState(), { schemaVersion: 'v1', infinite: true, initialData: initialPage() })
+
+            await data.loadMore()
+            await data.fetchNow({ quiet: true })
+
+            const pages = fetchMock.mock.calls.slice(1).map(([url]) => new URL(url).searchParams.get('page'))
+            expect(pages).toEqual([null, '2'])
+            expect(data.records.value).toHaveLength(4)
+            expect(data.hasMore.value).toBe(true)
+
+            data.destroy()
+        })
+
+        it('starts again from the top when a filter changes', async () => {
+            fetchMock
+                .mockResolvedValueOnce(pageResponse(2, 3))
+                .mockResolvedValueOnce(pageResponse(1, 3))
+
+            const state = makeState()
+            const data = useTableData(ENDPOINT, state, { schemaVersion: 'v1', infinite: true, initialData: initialPage() })
+
+            await data.loadMore()
+
+            state.filters.value = { status: { value: 'open' } }
+            await vi.waitFor(() => expect(data.isLoading.value).toBe(false))
+
+            expect(fetchMock).toHaveBeenCalledTimes(2)
+            expect(new URL(fetchMock.mock.calls[1][0]).searchParams.get('page')).toBeNull()
+            expect(data.records.value.map((record) => record.key)).toEqual(['r1a', 'r1b'])
+
+            data.destroy()
+        })
+
+        it('keeps a record that slid into the next page once', async () => {
+            fetchMock.mockResolvedValueOnce(jsonResponse({
+                records: [{ key: 'r1b', cells: {} }, { key: 'r2a', cells: {} }],
+                meta: { paginated: true, currentPage: 2, perPage: 2, total: 6, lastPage: 3 },
+            }))
+
+            const data = useTableData(ENDPOINT, makeState(), { schemaVersion: 'v1', infinite: true, initialData: initialPage() })
+
+            await data.loadMore()
+
+            expect(data.records.value.map((record) => record.key)).toEqual(['r1a', 'r1b', 'r2a'])
+
+            data.destroy()
+        })
+
+        it('replaces rows as before outside infinite mode', async () => {
+            fetchMock.mockResolvedValueOnce(pageResponse(2, 3))
+
+            const state = makeState()
+            const data = useTableData(ENDPOINT, state, { schemaVersion: 'v1', initialData: initialPage() })
+
+            expect(data.hasMore.value).toBe(false)
+
+            state.page.value = 2
+            await vi.waitFor(() => expect(data.isLoading.value).toBe(false))
+
+            expect(data.records.value.map((record) => record.key)).toEqual(['r2a', 'r2b'])
+            expect(data.actionDefaults.value).toEqual({ edit: { label: 'Edit 2', color: 'gray' } })
+
+            data.destroy()
+        })
+    })
 })
 

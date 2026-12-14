@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { appendFilterParams } from '../support/filterParams.js'
 
 /**
@@ -39,7 +39,34 @@ import { appendFilterParams } from '../support/filterParams.js'
  * @property {() => Promise<void>} retry Re-runs the last request immediately.
  * @property {(options?: { quiet?: boolean }) => Promise<void>} fetchNow Fetches immediately, cancelling any pending debounce.
  * @property {() => void} destroy Stops watchers, clears timers, aborts any in-flight request.
+ * @property {import('vue').Ref<boolean>} isLoadingMore An infinite list is fetching its next batch.
+ * @property {import('vue').ComputedRef<boolean>} hasMore An infinite list has records it has not loaded yet.
+ * @property {() => Promise<void>} loadMore Appends the next batch of an infinite list.
  */
+
+/**
+ * A record whose actions are complete in themselves: the response-level
+ * defaults its actions were compacted against, put back. An infinite list
+ * holds records from several responses, each compacted against defaults of
+ * its own, so no single set of defaults can stand beside all of them.
+ *
+ * @param {TableRecord} record
+ * @param {Object<string, object>} defaults
+ * @returns {TableRecord}
+ */
+function withActionDefaults(record, defaults) {
+    if (! record?.actions || ! defaults || Object.keys(defaults).length === 0) {
+        return record
+    }
+
+    const actions = {}
+
+    for (const [name, delta] of Object.entries(record.actions)) {
+        actions[name] = { ...(defaults[name] ?? {}), ...(delta ?? {}) }
+    }
+
+    return { ...record, actions }
+}
 
 const DRIFT_RELOAD_KEY = 'villament:drift-reload'
 
@@ -95,24 +122,62 @@ function reloadForDrift(pageVersion, endpointVersion) {
  *
  * @param {string} endpoint Absolute URL of the table data endpoint.
  * @param {import('./useTableState.js').TableState} state Reactive state refs from `useTableState()`.
- * @param {{ initialData?: { records: TableRecord[], meta: TableMeta, indicators?: FilterIndicator[] }, schemaVersion?: string, debounceMs?: number }} [options]
+ * Infinite mode (`options.infinite`): the page stays at 1 and `loadMore()`
+ * APPENDS the next page's records instead of replacing them. A fetch that
+ * changes what the list is (a filter, a sort, a search) starts it again from
+ * the top; a quiet refetch (after an action) re-reads every batch already
+ * loaded, so the person keeps their place.
+ *
+ * @param {string} endpoint Absolute URL of the table data endpoint.
+ * @param {import('./useTableState.js').TableState} state Reactive state refs from `useTableState()`.
+ * @param {{ initialData?: { records: TableRecord[], meta: TableMeta, indicators?: FilterIndicator[] }, schemaVersion?: string, debounceMs?: number, infinite?: boolean }} [options]
  * @returns {TableData}
  */
 export function useTableData(endpoint, state, options = {}) {
     const debounceMs = options.debounceMs ?? 300
+    const isInfinite = options.infinite === true
 
-    const records = ref(options.initialData?.records ?? [])
+    const records = ref(isInfinite
+        ? (options.initialData?.records ?? []).map((record) => withActionDefaults(record, options.initialData?.actionDefaults))
+        : (options.initialData?.records ?? []))
     const meta = ref(options.initialData?.meta ?? null)
     const indicators = ref(options.initialData?.indicators ?? [])
     // Rides WITH the records, not in `schema`: the defaults are derived from
     // the records of THIS response and can legitimately differ page to page
     // (a `label` closure keyed on record state).
-    const actionDefaults = ref(options.initialData?.actionDefaults ?? {})
+    const actionDefaults = ref(isInfinite ? {} : (options.initialData?.actionDefaults ?? {}))
     const summaries = ref(options.initialData?.summaries ?? null)
     const isLoading = ref(false)
     const isQuietFetch = ref(false)
     const fetchCount = ref(0)
     const error = ref(null)
+    const isLoadingMore = ref(false)
+
+    /**
+     * How many pages an infinite list holds, and - in cursor mode - where the
+     * next one starts.
+     */
+    let loadedPages = options.initialData ? 1 : 0
+    let nextCursor = options.initialData?.meta?.nextCursor ?? null
+
+    const hasMore = computed(() => {
+        if (! isInfinite || ! meta.value?.paginated) {
+            return false
+        }
+
+        if (meta.value.currentPage === null) {
+            return Boolean(nextCursor)
+        }
+
+        if (Number.isInteger(meta.value.lastPage)) {
+            return loadedPages < meta.value.lastPage
+        }
+
+        // Simple pagination: no total, so a full last batch means more.
+        const perPage = Number(meta.value.perPage)
+
+        return perPage > 0 && records.value.length >= loadedPages * perPage
+    })
 
     /** @type {?AbortController} */
     let abortController = null
@@ -123,8 +188,11 @@ export function useTableData(endpoint, state, options = {}) {
     let latestRequestId = 0
     let isResettingPage = false
 
-    /** @returns {string} */
-    function buildUrl() {
+    /**
+     * @param {{ page?: number, cursor?: ?string }} [override] The page (or cursor) to ask for in place of the state's.
+     * @returns {string}
+     */
+    function buildUrl(override = null) {
         const url = new URL(endpoint, window.location.origin)
         const params = url.searchParams
 
@@ -169,7 +237,13 @@ export function useTableData(endpoint, state, options = {}) {
 
         appendFilterParams(params, state.filters.value ?? {}, { includeBlank: true })
 
-        if (state.cursor?.value) {
+        if (override) {
+            if (override.cursor) {
+                params.set('cursor', override.cursor)
+            } else if (override.page && override.page !== 1) {
+                params.set('page', String(override.page))
+            }
+        } else if (state.cursor?.value) {
             params.set('cursor', state.cursor.value)
         } else if (state.page.value && state.page.value !== 1) {
             params.set('page', String(state.page.value))
@@ -199,6 +273,7 @@ export function useTableData(endpoint, state, options = {}) {
         }
 
         abortController?.abort()
+        isLoadingMore.value = false
 
         const controller = new AbortController()
         abortController = controller
@@ -209,40 +284,69 @@ export function useTableData(endpoint, state, options = {}) {
         isLoading.value = true
 
         try {
-            const response = await fetch(buildUrl(), {
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-                credentials: 'same-origin',
-                signal: controller.signal,
-            })
+            // An infinite list re-reads what it already holds on a quiet
+            // refetch, batch by batch; anything else starts from the top.
+            const pagesToRead = (isInfinite && isQuiet && loadedPages > 1) ? loadedPages : 1
+            const isCursorList = isInfinite && meta.value?.currentPage === null
+            const collected = []
+            const shown = new Set()
+            let payload = null
+            let cursor = null
+            let pagesRead = 0
 
-            if (! response.ok) {
-                throw new Error(`Table data request failed with status ${response.status}.`)
+            for (let page = 1; page <= pagesToRead; page++) {
+                const override = isInfinite ? (isCursorList ? { cursor } : { page }) : null
+
+                payload = await fetchPayload(buildUrl(override), controller.signal)
+
+                if (requestId !== latestRequestId) {
+                    return
+                }
+
+                if (
+                    options.schemaVersion
+                    && payload.schemaVersion
+                    && payload.schemaVersion !== options.schemaVersion
+                    && reloadForDrift(options.schemaVersion, payload.schemaVersion)
+                ) {
+                    return
+                }
+
+                pagesRead = page
+
+                if (isInfinite) {
+                    // A record that slid from one batch into the next while
+                    // they were read one after the other is kept once.
+                    for (const record of payload.records ?? []) {
+                        if (! shown.has(record.key)) {
+                            shown.add(record.key)
+                            collected.push(withActionDefaults(record, payload.actionDefaults))
+                        }
+                    }
+                } else {
+                    collected.push(...(payload.records ?? []))
+                }
+
+                cursor = payload.meta?.nextCursor ?? null
+
+                const lastPage = payload.meta?.lastPage
+
+                if ((Number.isInteger(lastPage) && page >= lastPage) || (isCursorList && ! cursor)) {
+                    break
+                }
             }
 
-            const payload = await response.json()
-
-            if (requestId !== latestRequestId) {
-                return
-            }
-
-            if (
-                options.schemaVersion
-                && payload.schemaVersion
-                && payload.schemaVersion !== options.schemaVersion
-                && reloadForDrift(options.schemaVersion, payload.schemaVersion)
-            ) {
-                return
-            }
-
-            records.value = payload.records ?? []
-            actionDefaults.value = payload.actionDefaults ?? {}
+            records.value = collected
+            actionDefaults.value = isInfinite ? {} : (payload.actionDefaults ?? {})
             meta.value = payload.meta ?? null
             indicators.value = payload.indicators ?? []
             summaries.value = payload.summaries ?? null
             error.value = null
+
+            if (isInfinite) {
+                loadedPages = Math.max(1, pagesRead)
+                nextCursor = cursor
+            }
         } catch (caught) {
             if (caught?.name === 'AbortError') {
                 return
@@ -257,6 +361,97 @@ export function useTableData(endpoint, state, options = {}) {
             if (requestId === latestRequestId) {
                 isLoading.value = false
                 isQuietFetch.value = false
+            }
+        }
+    }
+
+    /**
+     * @param {string} url
+     * @param {AbortSignal} signal
+     * @returns {Promise<object>}
+     */
+    async function fetchPayload(url, signal) {
+        const response = await fetch(url, {
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            credentials: 'same-origin',
+            signal,
+        })
+
+        if (! response.ok) {
+            throw new Error(`Table data request failed with status ${response.status}.`)
+        }
+
+        return response.json()
+    }
+
+    /**
+     * Appends the next batch of an infinite list. Never cancels a fetch the
+     * table is already running - that one replaces the rows anyway - and is
+     * itself dropped the moment another fetch starts.
+     *
+     * @returns {Promise<void>}
+     */
+    async function loadMore() {
+        if (! isInfinite || ! hasMore.value || isLoading.value || isLoadingMore.value) {
+            return
+        }
+
+        const controller = new AbortController()
+        abortController = controller
+
+        const requestId = ++latestRequestId
+        const isCursorList = meta.value?.currentPage === null
+        const page = loadedPages + 1
+
+        isLoadingMore.value = true
+
+        try {
+            const payload = await fetchPayload(
+                buildUrl(isCursorList ? { cursor: nextCursor } : { page }),
+                controller.signal,
+            )
+
+            if (requestId !== latestRequestId) {
+                return
+            }
+
+            if (
+                options.schemaVersion
+                && payload.schemaVersion
+                && payload.schemaVersion !== options.schemaVersion
+                && reloadForDrift(options.schemaVersion, payload.schemaVersion)
+            ) {
+                return
+            }
+
+            // A record that moved onto this page since the last batch was
+            // read (one created, one deleted above it) is already shown.
+            const shown = new Set(records.value.map((record) => record.key))
+
+            records.value = [
+                ...records.value,
+                ...(payload.records ?? [])
+                    .filter((record) => ! shown.has(record.key))
+                    .map((record) => withActionDefaults(record, payload.actionDefaults)),
+            ]
+            meta.value = payload.meta ?? meta.value
+            indicators.value = payload.indicators ?? indicators.value
+            summaries.value = payload.summaries ?? summaries.value
+            loadedPages = page
+            nextCursor = payload.meta?.nextCursor ?? null
+            error.value = null
+        } catch (caught) {
+            if (caught?.name === 'AbortError' || requestId !== latestRequestId) {
+                return
+            }
+
+            error.value = caught instanceof Error ? caught : new Error(String(caught))
+        } finally {
+            if (requestId === latestRequestId) {
+                isLoadingMore.value = false
             }
         }
     }
@@ -397,5 +592,8 @@ export function useTableData(endpoint, state, options = {}) {
         retry: () => fetchNow(),
         fetchNow,
         destroy,
+        isLoadingMore,
+        hasMore,
+        loadMore,
     }
 }

@@ -156,6 +156,59 @@ trait InteractsWithVillamentIsland
     }
 
     /**
+     * Whether this island loads the next batch of records when the person
+     * scrolls to its end, in place of the page links. The panel's answer
+     * (`VillamentPlugin::infiniteScroll()`) unless a host overrides it.
+     */
+    public function hasVillamentInfiniteScroll(): bool
+    {
+        $panel = Filament::getCurrentOrDefaultPanel();
+
+        if (! $panel?->hasPlugin('villament')) {
+            return false;
+        }
+
+        $plugin = $panel->getPlugin('villament');
+
+        return $plugin instanceof VillamentPlugin && $plugin->hasInfiniteScroll();
+    }
+
+    /**
+     * How many records one batch of an infinite list carries: one of the
+     * table's own page options, so the data endpoint accepts it as it is -
+     * the default where it is at least the preferred size, else the smallest
+     * option that is, else the largest there is. `all` is never a batch.
+     */
+    protected function getVillamentInfiniteScrollBatchSize(Table $table): int|string|null
+    {
+        $preferred = 25;
+        $options = array_values(array_filter(
+            $table->getPaginationPageOptions(),
+            fn (mixed $option): bool => is_int($option) && $option > 0,
+        ));
+
+        if ($options === []) {
+            return $this->getTableRecordsPerPage();
+        }
+
+        sort($options);
+
+        $default = $table->getDefaultPaginationPageOption();
+
+        if (is_int($default) && $default >= $preferred && in_array($default, $options, true)) {
+            return $default;
+        }
+
+        foreach ($options as $option) {
+            if ($option >= $preferred) {
+                return $option;
+            }
+        }
+
+        return $options[array_key_last($options)];
+    }
+
+    /**
      * The narrowest and the widest a column may be dragged to, in pixels.
      *
      * @return array{0: int, 1: int}
@@ -293,6 +346,15 @@ trait InteractsWithVillamentIsland
         $table = $this->getTable();
         $schema = $schemaSerializer->serialize($table);
         $isReordering = $this->isTableReordering();
+        $isInfinite = $table->isPaginated() && $this->hasVillamentInfiniteScroll();
+
+        if ($isInfinite) {
+            // An infinite list always starts at its top, a batch at a time:
+            // a `?page=` left in a URL would start it in the middle, with no
+            // way up to what came before.
+            $this->tableRecordsPerPage = $this->getVillamentInfiniteScrollBatchSize($table);
+            $this->setPage(1, $this->getTablePaginationPageName());
+        }
 
         return [
             'endpoint' => $this->getVillamentEndpoint(),
@@ -318,6 +380,9 @@ trait InteractsWithVillamentIsland
             // columns - and then the island neither loads nor draws anything
             // for it. Outside `schema`, so it never moves the schema hash.
             'resizableColumns' => $this->getVillamentResizableColumnsConfig(),
+            // Page-level, outside `schema` for the same reason: whether the
+            // next batch is loaded on scrolling instead of page links.
+            'infiniteScroll' => $isInfinite,
             'schema' => $schema,
             // While the stock table reorders, the island is hidden and its
             // config is never read again (it sits inside `wire:ignore`, so the
