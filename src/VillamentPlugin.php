@@ -15,6 +15,8 @@ final class VillamentPlugin implements Plugin
 {
     private bool|Closure $hasResizableColumns = false;
 
+    private bool|Closure $hasInfiniteScroll = false;
+
     public static function make(): static
     {
         return app(self::class);
@@ -39,6 +41,27 @@ final class VillamentPlugin implements Plugin
     public function hasResizableColumns(): bool
     {
         return (bool) value($this->hasResizableColumns);
+    }
+
+    /**
+     * Load the next batch of records as the person scrolls to the end of an
+     * island table, in place of the page links, on every island of this
+     * panel. Off by default. A closure is asked on every page load, so the
+     * answer may depend on the tenant or the person.
+     *
+     * A single page or relation manager decides for itself by overriding
+     * `hasVillamentInfiniteScroll()`.
+     */
+    public function infiniteScroll(bool|Closure $condition = true): static
+    {
+        $this->hasInfiniteScroll = $condition;
+
+        return $this;
+    }
+
+    public function hasInfiniteScroll(): bool
+    {
+        return (bool) value($this->hasInfiniteScroll);
     }
 
     public function getId(): string

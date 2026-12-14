@@ -9,7 +9,7 @@ import { useTableData } from '../composables/useTableData.js'
 import { useLivewireBridge } from '../composables/useLivewireBridge.js'
 import { useSelection } from '../composables/useSelection.js'
 import { useGroupCollapse } from '../composables/useGroupCollapse.js'
-import { formatString, resolveStrings } from '../support/strings.js'
+import { formatPaginationOverview, formatString, resolveStrings } from '../support/strings.js'
 import { resolveCellComponent } from '../support/cellRegistry.js'
 import { useResizableColumns } from '../support/resizableColumns.js'
 import TrustedIcon from './TrustedIcon.js'
@@ -343,15 +343,99 @@ function groupAriaLabel(group) {
     return group.label ? `${group.label}: ${group.title}` : String(group.title ?? '')
 }
 
-const { records, actionDefaults, meta, indicators, summaries, isLoading, isQuietFetch, fetchCount, error, retry, fetchNow, destroy: destroyData } = useTableData(
+/**
+ * Infinite scroll (`VillamentPlugin::infiniteScroll()`): the next batch is
+ * appended when the end of the list comes into view, in place of the page
+ * links. The list always starts at its top - a page restored from a URL
+ * would start it in the middle with no way up.
+ */
+const isInfinite = Boolean(props.config.infiniteScroll)
+
+if (isInfinite) {
+    state.page.value = 1
+
+    if (state.cursor) {
+        state.cursor.value = null
+    }
+}
+
+const { records, actionDefaults, meta, indicators, summaries, isLoading, isQuietFetch, fetchCount, error, retry, fetchNow, destroy: destroyData, isLoadingMore, hasMore, loadMore } = useTableData(
     props.config.endpoint,
     state,
     {
         initialData: props.config.initialData,
         schemaVersion: props.config.schemaVersion,
         debounceMs: schema.debounceMs ?? 300,
+        infinite: isInfinite,
     },
 )
+
+/** The element whose coming into view loads the next batch. */
+const infiniteSentinel = ref(null)
+
+/** @type {?IntersectionObserver} */
+let infiniteObserver = null
+
+/**
+ * Re-observing makes the observer report the sentinel's CURRENT state, which
+ * is what loads the following batch when the last one was too short to push
+ * the sentinel out of view.
+ *
+ * @returns {void}
+ */
+function observeInfiniteSentinel() {
+    if (! infiniteObserver || ! infiniteSentinel.value) {
+        return
+    }
+
+    infiniteObserver.unobserve(infiniteSentinel.value)
+    infiniteObserver.observe(infiniteSentinel.value)
+}
+
+const infiniteOverview = computed(() => {
+    if (! meta.value || records.value.length === 0) {
+        return ''
+    }
+
+    const total = Number.isInteger(meta.value.total) ? meta.value.total : null
+
+    if (total === null) {
+        return ''
+    }
+
+    return formatPaginationOverview(strings.paginationOverview, {
+        first: 1,
+        last: records.value.length,
+        total,
+    })
+})
+
+onMounted(() => {
+    if (! isInfinite || typeof IntersectionObserver === 'undefined') {
+        return
+    }
+
+    infiniteObserver = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+            loadMore()
+        }
+    }, { rootMargin: '0px 0px 400px 0px' })
+
+    nextTick(observeInfiniteSentinel)
+})
+
+watch([isLoading, isLoadingMore], ([loading, loadingMore]) => {
+    if (! loading && ! loadingMore) {
+        nextTick(observeInfiniteSentinel)
+    }
+})
+
+watch(infiniteSentinel, () => nextTick(observeInfiniteSentinel))
+
+onBeforeUnmount(() => {
+    infiniteObserver?.disconnect()
+    infiniteObserver = null
+})
 
 /**
  * The table shows that it is fetching. Not every fetch does: the refetch
@@ -2166,8 +2250,34 @@ function recordCellClasses(column, cellValue = null) {
                         groupsOnly mode, where Filament returns a plain
                         Collection.
                     -->
+                    <!--
+                        Infinite scroll: no page links. The sentinel loads the
+                        next batch as it comes into view; the line says how
+                        much of the list is on screen, and the loading
+                        indicator shows while a batch is on its way.
+                    -->
+                    <div
+                        v-if="isInfinite && meta?.paginated"
+                        class="villament-infinite-footer"
+                        :aria-busy="isLoadingMore ? 'true' : 'false'"
+                    >
+                        <span v-if="infiniteOverview" class="fi-pagination-overview">{{ infiniteOverview }}</span>
+                        <TrustedIcon
+                            v-if="isLoadingMore"
+                            :html="icons.loadingIndicator?.md ?? ''"
+                            class="villament-infinite-loading"
+                        />
+                        <div
+                            v-if="hasMore"
+                            ref="infiniteSentinel"
+                            data-villament-infinite-sentinel
+                            aria-hidden="true"
+                            class="villament-infinite-sentinel"
+                        />
+                    </div>
+
                     <TablePagination
-                        v-if="meta?.paginated"
+                        v-else-if="meta?.paginated"
                         :meta="meta"
                         :page="state.page.value"
                         :per-page="state.perPage.value"

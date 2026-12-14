@@ -61,6 +61,22 @@ A table with `->reorderable('sort')` keeps working: the island shows Filament's 
 
 Dragging rows is not rebuilt in Vue. While reordering, stock turns off sorting, grouping, record actions and pagination anyway, so there is nothing for the island to speed up there.
 
+### Infinite scroll
+
+Off by default. Turned on for a panel, an island table loads its next batch of records as the person scrolls to its end, in place of the page links:
+
+```php
+VillamentPlugin::make()->infiniteScroll()
+```
+
+`infiniteScroll()` also takes a bool or a closure, asked on every page load (so it may depend on the tenant or the person). A single List page, relation manager or `ManageRelatedRecords` page decides for itself by overriding `hasVillamentInfiniteScroll(): bool`.
+
+- **The list always starts at its top.** A `?page=` in the URL is ignored; the island asks for page 1 and appends each next page as it comes into view (an `IntersectionObserver` on a sentinel at the foot of the table, 400px ahead).
+- **A batch is one of the table's own page options**, so the data endpoint validates it as it is: the default where it is at least 25, else the smallest option that is, else the largest. The per-page select is not shown. Override `getVillamentInfiniteScrollBatchSize()` for another.
+- **Changing what the list is starts it again**: a filter, a sort, a search, a tab or a grouping. A quiet refetch after an action re-reads every batch already loaded, so the person keeps their place.
+- **Records are kept once.** A record that slid from one batch into the next (one created or deleted above it meanwhile) is not shown twice. Each record carries its actions whole, since the batches were compacted against defaults of their own.
+- **Stock tables are untouched**: a table drawn by Filament itself (while reordering, or one that is not an island) keeps its page links. So does a table with `paginated(false)`.
+
 ### Resizable columns
 
 Off by default. Turned on for a panel, people drag the border between two column headers to resize the column before it, and double-click the border to hand the column back to its natural width:

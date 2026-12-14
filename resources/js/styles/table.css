@@ -71,3 +71,42 @@
 .villament-table [data-villament-column-filter-slot] {
     display: contents;
 }
+
+/*
+ * Infinite scroll (`VillamentPlugin::infiniteScroll()`): in place of the page
+ * links, a line saying how much of the list is on screen and Filament's own
+ * loading indicator while the next batch is on its way. The sentinel is the
+ * element whose coming into view asks for that batch; it takes no room.
+ */
+.villament-table .villament-infinite-footer {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    min-block-size: 3rem;
+    padding: 0.75rem 1rem;
+    border-block-start: 1px solid var(--gray-200);
+}
+
+.dark .villament-table .villament-infinite-footer {
+    border-block-start-color: rgb(255 255 255 / 0.1);
+}
+
+.villament-table .villament-infinite-sentinel {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: 0;
+    block-size: 1px;
+    pointer-events: none;
+}
+
+.villament-table .villament-infinite-footer > .fi-pagination-overview {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--gray-700);
+}
+
+.dark .villament-table .villament-infinite-footer > .fi-pagination-overview {
+    color: var(--gray-200);
+}

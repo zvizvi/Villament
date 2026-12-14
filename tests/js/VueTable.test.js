@@ -537,6 +537,47 @@ describe('VueTable filters (native Livewire panel) + indicators', () => {
         expect(wrapper.find('.fi-pagination').exists()).toBe(false)
     })
 
+    it('replaces the page links with a scroll sentinel in infinite mode, and loads the next batch when it shows', async () => {
+        let observed = null
+        let trigger = null
+
+        vi.stubGlobal('IntersectionObserver', class {
+            constructor(callback) {
+                trigger = callback
+            }
+
+            observe(element) {
+                observed = element
+            }
+
+            unobserve() {}
+
+            disconnect() {}
+        })
+
+        fetchMock.mockResolvedValueOnce(jsonResponse({
+            records: [{ key: '2', cells: { name: { type: 'text', formatted: 'John' } }, can: {} }],
+            meta: { paginated: true, currentPage: 2, perPage: 1, total: 2, lastPage: 2, from: 2, to: 2 },
+        }))
+
+        const config = makeConfig({ infiniteScroll: true })
+        config.state.page = 3
+        config.initialData.meta = { paginated: true, currentPage: 1, perPage: 1, total: 2, lastPage: 2, from: 1, to: 1 }
+
+        wrapper = mount(VueTable, { props: { config }, attachTo: document.body })
+        await vi.waitFor(() => expect(observed).not.toBeNull())
+
+        expect(wrapper.find('.fi-pagination').exists()).toBe(false)
+        expect(wrapper.find('[data-villament-infinite-sentinel]').exists()).toBe(true)
+
+        trigger([{ isIntersecting: true }])
+        await vi.waitFor(() => expect(wrapper.text()).toContain('John'))
+
+        expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get('page')).toBe('2')
+        expect(wrapper.text()).toContain('Jane')
+        expect(wrapper.find('[data-villament-infinite-sentinel]').exists()).toBe(false)
+    })
+
     it('renders the summary header + page + all rows inside the tbody, striped like stock', () => {
         const config = makeConfig()
         config.schema.columns = [
