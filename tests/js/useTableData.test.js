@@ -560,5 +560,80 @@ describe('useTableData', () => {
             data.destroy()
         })
     })
-})
 
+    describe('poll()', () => {
+        const row = (name) => ({ key: '1', cells: { name: { type: 'text', formatted: name } } })
+        const initialData = { records: [row('before')], meta: { currentPage: 2, perPage: 10, lastPage: 3 }, pollingInterval: '10s' }
+
+        it('re-reads the rows quietly, on the page the person is on, and follows the interval', async () => {
+            const state = makeState()
+            state.page.value = 2
+            const data = useTableData(ENDPOINT, state, { schemaVersion: 'v1', initialData })
+            expect(data.pollingInterval.value).toBe('10s')
+
+            fetchMock.mockResolvedValue(jsonResponse({ records: [row('after')], meta: { currentPage: 2, perPage: 10, lastPage: 3 }, pollingInterval: null }))
+
+            const polled = data.poll()
+            expect(data.isQuietFetch.value).toBe(true)
+            await polled
+
+            expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get('page')).toBe('2')
+            expect(data.records.value[0].cells.name.formatted).toBe('after')
+            expect(data.pollingInterval.value).toBeNull()
+
+            data.destroy()
+        })
+
+        it('gives way to a fetch in flight and to a search still being typed', async () => {
+            const state = makeState()
+            const data = useTableData(ENDPOINT, state, { schemaVersion: 'v1', initialData: { ...initialData, meta: null } })
+            let land
+            fetchMock.mockReturnValueOnce(new Promise((resolve) => { land = resolve }))
+
+            state.sort.value = 'name:asc'
+            await data.poll()
+            expect(fetchMock).toHaveBeenCalledTimes(1)
+            expect(data.isQuietFetch.value).toBe(false)
+
+            land(jsonResponse())
+            await vi.advanceTimersByTimeAsync(0)
+
+            state.search.value = 'ja'
+            await data.poll()
+            expect(fetchMock).toHaveBeenCalledTimes(1)
+
+            data.destroy()
+        })
+
+        it('keeps the rows and shows no error when a turn fails', async () => {
+            const state = makeState()
+            state.page.value = 2
+            const data = useTableData(ENDPOINT, state, { schemaVersion: 'v1', initialData })
+            fetchMock.mockResolvedValue({ ok: false, status: 503 })
+
+            await data.poll()
+
+            expect(data.error.value).toBeNull()
+            expect(data.isLoading.value).toBe(false)
+            expect(data.records.value[0].cells.name.formatted).toBe('before')
+            expect(data.pollingInterval.value).toBe('10s')
+
+            data.destroy()
+        })
+
+        it('stops on a schema drift, leaving the rows and the page alone', async () => {
+            const state = makeState()
+            state.page.value = 2
+            const data = useTableData(ENDPOINT, state, { schemaVersion: 'v1', initialData })
+            fetchMock.mockResolvedValue(jsonResponse({ records: [row('after')], schemaVersion: 'v2' }))
+
+            await data.poll()
+
+            expect(window.sessionStorage.length).toBe(0)
+            expect(data.records.value[0].cells.name.formatted).toBe('before')
+            expect(data.pollingInterval.value).toBeNull()
+
+            data.destroy()
+        })
+    })
+})

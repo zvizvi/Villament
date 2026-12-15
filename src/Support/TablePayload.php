@@ -76,6 +76,10 @@ final class TablePayload
             ],
             'indicators' => $this->indicatorSerializer->serialize($table),
             'summaries' => $this->summarySerializer->serialize($component),
+            // Beside the records, not in the schema: `poll()` may be a
+            // closure whose answer changes while the page is open, and that
+            // must not read as a schema drift.
+            'pollingInterval' => $table->getPollingInterval(),
             'schemaVersion' => $this->schemaSerializer->version($schema),
         ];
     }
