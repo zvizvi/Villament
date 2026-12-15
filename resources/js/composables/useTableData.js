@@ -37,7 +37,9 @@ import { appendFilterParams } from '../support/filterParams.js'
  * @property {import('vue').Ref<number>} fetchCount Increments as each fetch starts, a replacing one included.
  * @property {import('vue').Ref<?Error>} error
  * @property {() => Promise<void>} retry Re-runs the last request immediately.
- * @property {(options?: { quiet?: boolean }) => Promise<void>} fetchNow Fetches immediately, cancelling any pending debounce.
+ * @property {import('vue').Ref<?string>} pollingInterval `Table::poll()`'s interval, as the last response gave it.
+ * @property {() => Promise<void>} poll One turn of the polling: a quiet refetch that gives way to the person's own.
+ * @property {(options?: { quiet?: boolean, background?: boolean }) => Promise<void>} fetchNow Fetches immediately, cancelling any pending debounce.
  * @property {() => void} destroy Stops watchers, clears timers, aborts any in-flight request.
  * @property {import('vue').Ref<boolean>} isLoadingMore An infinite list is fetching its next batch.
  * @property {import('vue').ComputedRef<boolean>} hasMore An infinite list has records it has not loaded yet.
@@ -147,6 +149,9 @@ export function useTableData(endpoint, state, options = {}) {
     // (a `label` closure keyed on record state).
     const actionDefaults = ref(isInfinite ? {} : (options.initialData?.actionDefaults ?? {}))
     const summaries = ref(options.initialData?.summaries ?? null)
+    // Rides with the records too: `poll()` may be a closure, asked again for
+    // every response.
+    const pollingInterval = ref(options.initialData?.pollingInterval ?? null)
     const isLoading = ref(false)
     const isQuietFetch = ref(false)
     const fetchCount = ref(0)
@@ -261,11 +266,15 @@ export function useTableData(endpoint, state, options = {}) {
      * it runs. One that replaces a fetch the table is already showing stays
      * shown: the person is waiting on that one.
      *
-     * @param {{ quiet?: boolean }} [fetchOptions]
+     * A background fetch (`poll()`) is one nobody asked for: it never takes
+     * the rows away for an error, and never reloads the page.
+     *
+     * @param {{ quiet?: boolean, background?: boolean }} [fetchOptions]
      * @returns {Promise<void>}
      */
     async function fetchNow(fetchOptions = {}) {
         const isQuiet = fetchOptions?.quiet === true && (! isLoading.value || isQuietFetch.value)
+        const isBackground = fetchOptions?.background === true
 
         if (debounceTimer !== null) {
             clearTimeout(debounceTimer)
@@ -300,6 +309,20 @@ export function useTableData(endpoint, state, options = {}) {
                 payload = await fetchPayload(buildUrl(override), controller.signal)
 
                 if (requestId !== latestRequestId) {
+                    return
+                }
+
+                // A deploy changed the table. The rows no longer fit the
+                // columns on screen, and a reload could cost somebody the
+                // form they are filling: it waits for their next fetch.
+                if (
+                    isBackground
+                    && options.schemaVersion
+                    && payload.schemaVersion
+                    && payload.schemaVersion !== options.schemaVersion
+                ) {
+                    pollingInterval.value = null
+
                     return
                 }
 
@@ -341,6 +364,7 @@ export function useTableData(endpoint, state, options = {}) {
             meta.value = payload.meta ?? null
             indicators.value = payload.indicators ?? []
             summaries.value = payload.summaries ?? null
+            pollingInterval.value = payload.pollingInterval ?? null
             error.value = null
 
             if (isInfinite) {
@@ -352,7 +376,7 @@ export function useTableData(endpoint, state, options = {}) {
                 return
             }
 
-            if (requestId !== latestRequestId) {
+            if (requestId !== latestRequestId || isBackground) {
                 return
             }
 
@@ -363,6 +387,21 @@ export function useTableData(endpoint, state, options = {}) {
                 isQuietFetch.value = false
             }
         }
+    }
+
+    /**
+     * One turn of `Table::poll()`: a quiet re-read of what is on screen. It
+     * gives way to anything the person started - a fetch in flight, a batch
+     * being appended, a search still waiting for its debounce.
+     *
+     * @returns {Promise<void>}
+     */
+    async function poll() {
+        if (isLoading.value || isLoadingMore.value || debounceTimer !== null) {
+            return
+        }
+
+        await fetchNow({ quiet: true, background: true })
     }
 
     /**
@@ -591,6 +630,8 @@ export function useTableData(endpoint, state, options = {}) {
         error,
         retry: () => fetchNow(),
         fetchNow,
+        poll,
+        pollingInterval,
         destroy,
         isLoadingMore,
         hasMore,

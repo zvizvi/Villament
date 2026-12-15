@@ -731,3 +731,33 @@ describe('VueTable filters (native Livewire panel) + indicators', () => {
         localWrapper.unmount()
     })
 })
+
+describe('VueTable polling', () => {
+    it('refreshes the rows by itself, shows no loading state, and stops when it is gone', async () => {
+        vi.useFakeTimers()
+        const rows = (name) => [{ key: '1', cells: { name: { type: 'text', formatted: name } }, can: {} }]
+        let land
+        const fetchMock = vi.fn(() => new Promise((resolve) => { land = resolve }))
+        vi.stubGlobal('fetch', fetchMock)
+
+        const config = makeConfig()
+        config.initialData.pollingInterval = '10s'
+        const wrapper = mount(VueTable, { props: { config } })
+
+        await vi.advanceTimersByTimeAsync(10000)
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        expect(wrapper.text()).toContain('Jane')
+        expect(wrapper.find('.fi-ta-content-loading').exists()).toBe(false)
+
+        land(jsonResponse({ records: rows('Ruth'), pollingInterval: '10s' }))
+        await vi.advanceTimersByTimeAsync(0)
+        expect(wrapper.text()).toContain('Ruth')
+
+        wrapper.unmount()
+        await vi.advanceTimersByTimeAsync(60000)
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+
+        vi.unstubAllGlobals()
+        vi.useRealTimers()
+    })
+})

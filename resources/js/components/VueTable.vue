@@ -6,6 +6,7 @@ import { readLivewireOwnedState } from '../composables/useLivewireBridge.js'
 import { pendingIds, usePendingCalls } from '../composables/usePendingCalls.js'
 import { LOADING_INDICATORS_KEY, PENDING_CALLS_KEY } from '../support/injectionKeys.js'
 import { useTableData } from '../composables/useTableData.js'
+import { usePolling } from '../composables/usePolling.js'
 import { useLivewireBridge } from '../composables/useLivewireBridge.js'
 import { useSelection } from '../composables/useSelection.js'
 import { useGroupCollapse } from '../composables/useGroupCollapse.js'
@@ -359,7 +360,7 @@ if (isInfinite) {
     }
 }
 
-const { records, actionDefaults, meta, indicators, summaries, isLoading, isQuietFetch, fetchCount, error, retry, fetchNow, destroy: destroyData, isLoadingMore, hasMore, loadMore } = useTableData(
+const { records, actionDefaults, meta, indicators, summaries, isLoading, isQuietFetch, fetchCount, error, retry, fetchNow, poll, pollingInterval, destroy: destroyData, isLoadingMore, hasMore, loadMore } = useTableData(
     props.config.endpoint,
     state,
     {
@@ -369,6 +370,12 @@ const { records, actionDefaults, meta, indicators, summaries, isLoading, isQuiet
         infinite: isInfinite,
     },
 )
+
+const polling = usePolling({
+    interval: pollingInterval,
+    poll,
+    element: () => props.rootElement,
+})
 
 /** The element whose coming into view loads the next batch. */
 const infiniteSentinel = ref(null)
@@ -616,6 +623,7 @@ onBeforeUnmount(() => {
     clearTimeout(loadingSkeletonTimer)
     pendingCalls.destroy()
     bridge.destroy()
+    polling.destroy()
     destroyData()
     state.destroy()
 })

@@ -878,6 +878,14 @@ Two reports from an app on Filament 5.12.2, both reproduced on 0.0.37.
 - **Sorting.** The header cell is the sort button. `pointerdown` in the zone is cancelled in the capture phase, a click in the zone is swallowed, and so is the one click that follows a drag (its release may land on the same cell's button).
 - **Persistence behind a contract.** `Contracts\ColumnWidthStore`, default `SessionColumnWidthStore` keyed off `getTableColumnsSessionKey()` (pinned in `InternalApiContractTest`), `bindIf` so an application's own binding wins whatever the provider order. The write is `updateVillamentColumnWidths()`, `#[Renderless]`, not in the bridge's `REFRESH_COMMIT_METHODS`: no morph, no refetch. It is a live Livewire endpoint, so it refuses (403) where the feature is off and keeps only this table's own columns, as whole pixels inside the limits.
 
+## 2026-12-15 — `Table::poll()` is honoured (Filament 5.12.5)
+
+Stock prints `wire:poll.{interval}` on its content container (`HasContent`), which an island does not render, so `poll()` did nothing. The island now polls the data endpoint itself.
+
+1. **The interval travels with the records** (`pollingInterval`, read through the public `Table::getPollingInterval()`), not in `schema`. It may be a closure, and one that answers differently on the endpoint than on the page load would move the schema hash and reload the page.
+2. **A poll is a quiet fetch nobody asked for.** It is skipped while any other fetch runs or a search waits for its debounce. A failure leaves the rows and sets no error. A schema drift stops the polling rather than reloading: the reload waits for the person's next fetch, since a modal may be open.
+3. **Background tabs (deviation).** Livewire drops 95% of the turns of a hidden tab; the island drops them all and catches up once when the tab is shown. `keep-alive` and `visible` mean what they mean in Livewire.
+
 ## Verified Filament v5 internal API map (§4.1, §4.8)
 
 Verified against **filament/filament v5.6.8** + **livewire/livewire v4.3.3** by reading installed vendor source on 2026-07-15. Paths relative to `vendor/filament/`.

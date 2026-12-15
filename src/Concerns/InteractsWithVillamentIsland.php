@@ -458,6 +458,7 @@ trait InteractsWithVillamentIsland
             'meta' => $recordSerializer->meta($records),
             'indicators' => app(FilterIndicatorSerializer::class)->serialize($this->getTable()),
             'summaries' => app(SummarySerializer::class)->serialize($this),
+            'pollingInterval' => $this->getTable()->getPollingInterval(),
         ];
     }
 }

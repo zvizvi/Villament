@@ -108,6 +108,7 @@ $methodContract = [
     [Table::class, 'getDefaultSortDirection'],
     [Table::class, 'isSearchable'],
     [Table::class, 'getPaginationPageOptions'],
+    [Table::class, 'getPollingInterval'],
     [Table::class, 'getDefaultPaginationPageOption'],
     [Table::class, 'getPaginationMode'],
     [Table::class, 'getGroups'],

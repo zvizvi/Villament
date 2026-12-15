@@ -77,6 +77,20 @@ VillamentPlugin::make()->infiniteScroll()
 - **Records are kept once.** A record that slid from one batch into the next (one created or deleted above it meanwhile) is not shown twice. Each record carries its actions whole, since the batches were compacted against defaults of their own.
 - **Stock tables are untouched**: a table drawn by Filament itself (while reordering, or one that is not an island) keeps its page links. So does a table with `paginated(false)`.
 
+### Polling
+
+A table with Filament's own `->poll()` refreshes by itself, with nothing to add:
+
+```php
+$table->poll('10s')
+$table->poll(fn (): ?string => Export::query()->running()->exists() ? '10s' : null)
+```
+
+- **Quiet.** The rows are re-read through the data endpoint and replaced in place: no loading state, no Livewire request. The page, sort, search, filters, selection and an open modal stay as they are. An infinite list re-reads every batch already loaded.
+- **It gives way to the person.** A turn is skipped while another fetch runs or a search is still being typed. A turn that fails leaves the rows as they are and the next one tries again.
+- **A closure is asked on every response**, so returning `null` stops the polling until something else refetches the table.
+- **A browser tab in the background does not poll**, and asks at once when it comes back. Livewire's modifiers work in the interval: `'10s.keep-alive'` polls in the background too, `'10s.visible'` only while the table is in the viewport.
+
 ### Resizable columns
 
 Off by default. Turned on for a panel, people drag the border between two column headers to resize the column before it, and double-click the border to hand the column back to its natural width:
