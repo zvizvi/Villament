@@ -563,11 +563,13 @@ function adoptNativeSlots() {
         return
     }
 
-    // Four families: the filters UI, the column manager, a custom `header()`
-    // view and the empty state — all Filament-rendered, all one-shot. The
-    // fifth (`column-filter`) is deliberately NOT here: its outlets live
-    // inside toggleable `<th>`s, so `NativeSlot` adopts and releases them.
-    for (const family of ['filters', 'columns', 'header', 'empty-state']) {
+    // Three families: the filters UI, the column manager and a custom
+    // `header()` view — all Filament-rendered, all one-shot, their outlets
+    // always present. The others are deliberately NOT here: `column-filter`
+    // outlets live inside toggleable `<th>`s and the `empty-state` outlet
+    // unmounts whenever a fetch error replaces the table, so `NativeSlot`
+    // adopts and releases those.
+    for (const family of ['filters', 'columns', 'header']) {
         for (const slot of wrapper.querySelectorAll(`[data-villament-slots] > [data-villament-${family}-slot]`)) {
             const outlet = props.rootElement.querySelector(
                 `[data-villament-${family}-outlet="${slot.getAttribute(`data-villament-${family}-slot`)}"]`,
@@ -2258,13 +2260,17 @@ function recordCellClasses(column, cellValue = null) {
                         The empty state is Filament-native: icon, heading,
                         description and `emptyStateActions()` (with their full
                         action surface) are teleported in from the Blade
-                        partial. `v-show`, NOT `v-if` — the slot is adopted once
-                        on mount, so the outlet has to exist even while the
-                        table has records.
+                        partial. `v-show`, NOT `v-if` — the outlet has to exist
+                        even while the table has records. It is a `NativeSlot`,
+                        not a one-shot adoption: this whole branch unmounts
+                        when a fetch error replaces the table, and the slot
+                        must be handed back to its holder then, or the outlet
+                        a successful retry renders would stay empty for good.
                     -->
-                    <div
+                    <NativeSlot
                         v-show="! hasRecords && ! isAwaitingFirstPage"
-                        data-villament-empty-state-outlet="empty-state"
+                        family="empty-state"
+                        name="empty-state"
                     />
 
                     <!--
