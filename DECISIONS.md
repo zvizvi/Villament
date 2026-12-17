@@ -886,6 +886,16 @@ Stock prints `wire:poll.{interval}` on its content container (`HasContent`), whi
 2. **A poll is a quiet fetch nobody asked for.** It is skipped while any other fetch runs or a search waits for its debounce. A failure leaves the rows and sets no error. A schema drift stops the polling rather than reloading: the reload waits for the person's next fetch, since a modal may be open.
 3. **Background tabs (deviation).** Livewire drops 95% of the turns of a hidden tab; the island drops them all and catches up once when the tab is shown. `keep-alive` and `visible` mean what they mean in Livewire.
 
+## 2026-12-17 — A commit that keeps the table sends its config without records
+
+The island's config is rendered inside `wire:ignore` under a `wire:key` of the schema version. A Livewire commit that leaves the table as it was (an action mounting, a filter applied, a tab that only narrows the rows) keeps the mounted island, and the config rendered for that response is discarded by the morph. Its first page of records was still queried, serialized and sent every time.
+
+1. **The browser says what it runs.** The bootstrapper sets `X-Villament-Islands` on every Livewire request: a `{livewireId}:{schemaVersion}` pair per mounted island, the shape of the `ClientRepeater` handshake.
+2. **Only an exact pair leaves the records out.** `initialData` is then null, the `lazyLoaded()` shape. A page load, a request without the header, an island not mounted yet and a changed schema (the island is replaced and paints from the config) inline as before.
+3. **A wrong yes costs one fetch.** An island that mounts from a config without records asks the endpoint for its first page, so the header is never trusted with more than that.
+
+The schema and the state are still rendered whole: the morph reads the key from them.
+
 ## Verified Filament v5 internal API map (§4.1, §4.8)
 
 Verified against **filament/filament v5.6.8** + **livewire/livewire v4.3.3** by reading installed vendor source on 2026-07-15. Paths relative to `vendor/filament/`.
