@@ -23,7 +23,8 @@ use function Filament\Support\generate_loading_indicator_html;
 /**
  * Serializes a Filament Table definition into the JSON schema payload the Vue
  * island consumes. Runs once per page load; the hash of its output doubles as
- * the drift-detection `schemaVersion`.
+ * the drift-detection `schemaVersion`. A data request needs only that hash,
+ * so it serializes the structure alone ({@see versionFor()}).
  */
 final class SchemaSerializer
 {
@@ -51,9 +52,31 @@ final class SchemaSerializer
     }
 
     /**
+     * The drift-detection hash of a table, without serializing the parts of
+     * the schema the hash ignores. A data request ships no schema, so the
+     * icons, the translated strings, the labels and every action trigger's
+     * finished class/icon/badge were computed only for {@see version()} to
+     * strip them back out — evaluating presentational closures (a label, a
+     * badge, a colour) on a request that renders nothing.
+     *
+     * The structural pass walks the SAME code as {@see serialize()} and
+     * leaves a placeholder only where `version()` strips the key or the
+     * whole section, so the hash is identical by construction — and a field
+     * added to the schema later is hashed unless it is deliberately
+     * placeholdered AND stripped. The identity is pinned by test.
+     */
+    public function versionFor(Table $table): string
+    {
+        return $this->version($this->serialize($table, structuralOnly: true));
+    }
+
+    /**
+     * @param  bool  $structuralOnly  leave placeholders for everything
+     *                                {@see version()} strips; the result is
+     *                                only fit to be hashed, never shipped
      * @return array<string, mixed>
      */
-    public function serialize(Table $table): array
+    public function serialize(Table $table, bool $structuralOnly = false): array
     {
         $defaultSortColumn = $table->getDefaultSortColumn();
 
@@ -64,12 +87,12 @@ final class SchemaSerializer
                 continue;
             }
 
-            $columns[] = $this->serializeColumn($column);
+            $columns[] = $this->serializeColumn($column, $structuralOnly);
         }
 
         return [
             'columns' => $columns,
-            'columnGroups' => $this->columnGroups($table),
+            'columnGroups' => $this->columnGroups($table, $structuralOnly),
             'defaultSort' => $defaultSortColumn === null ? null : [
                 'column' => $defaultSortColumn,
                 'direction' => $table->getDefaultSortDirection() ?? 'asc',
@@ -96,7 +119,7 @@ final class SchemaSerializer
             // Dropdown/Modal, or a positional slot for the inline layouts.
             'hasFilters' => $table->getFilters() !== [],
             'filtersLayout' => $table->getFiltersLayout()->name,
-            'grouping' => $this->grouping($table),
+            'grouping' => $this->grouping($table, $structuralOnly),
             'pagination' => [
                 'mode' => match ($table->getPaginationMode()) {
                     PaginationMode::Simple => 'simple',
@@ -106,9 +129,9 @@ final class SchemaSerializer
                 'pageOptions' => $table->getPaginationPageOptions(),
                 'defaultPerPage' => $table->getDefaultPaginationPageOption(),
             ],
-            'actions' => (new ActionSerializer)->serializeStructure($table),
+            'actions' => (new ActionSerializer)->serializeStructure($table, $structuralOnly),
             'selection' => $this->selection($table),
-            'header' => $this->header($table),
+            'header' => $this->header($table, $structuralOnly),
             'recordActions' => $this->recordActions($table),
             'debounceMs' => $this->debounceMs ?? $this->searchDebounceMs($table),
             // `loadingSkeleton()` is pure Filament CSS keyed on the
@@ -119,10 +142,10 @@ final class SchemaSerializer
             // `extraAttributes()` on the table: stock merges them onto the
             // `.fi-ta` root (`$getExtraAttributeBag()->class(['fi-ta', …])`),
             // and app CSS keys off classes placed there.
-            'extraAttributes' => $table->getExtraAttributes(),
+            'extraAttributes' => $structuralOnly ? [] : $table->getExtraAttributes(),
             'loadingDelayMs' => $this->livewireLoadingDelayMs(),
-            'strings' => $this->strings($table),
-            'icons' => $this->icons($table),
+            'strings' => $structuralOnly ? [] : $this->strings($table),
+            'icons' => $structuralOnly ? [] : $this->icons($table),
         ];
     }
 
@@ -195,11 +218,11 @@ final class SchemaSerializer
      *
      * @return array{heading: ?string, description: ?string, actionsPosition: string, hasCustomView: bool}
      */
-    private function header(Table $table): array
+    private function header(Table $table, bool $structuralOnly = false): array
     {
         return [
-            'heading' => $this->stringable($table->getHeading()),
-            'description' => $this->stringable($table->getDescription()),
+            'heading' => $structuralOnly ? null : $this->stringable($table->getHeading()),
+            'description' => $structuralOnly ? null : $this->stringable($table->getDescription()),
             // Adaptive (the default) puts the actions beside the heading on
             // desktop and below it on mobile; Bottom always puts them below.
             'actionsPosition' => $table->getHeaderActionsPosition()->name,
@@ -444,31 +467,31 @@ final class SchemaSerializer
     /**
      * @return array<string, mixed>
      */
-    private function serializeColumn(Column $column): array
+    private function serializeColumn(Column $column, bool $structuralOnly = false): array
     {
         $alignment = $column->getAlignment();
         $verticalAlignment = $column->getVerticalAlignment();
         $width = $column->getWidth();
-        $headerTooltip = $column->getHeaderTooltip();
+        $headerTooltip = $structuralOnly ? null : $column->getHeaderTooltip();
 
         // Stock echoes `getLabel()` into the `<th>`, so an `Htmlable` label
         // renders as markup — the seam a plugin decorates a header through
         // (`->label(new HtmlString(...))`) without touching the table view.
         // `label` stays the accessible plain text (stock strips tags for
         // accessible names too); `labelHtml` carries what gets displayed.
-        $label = $column->getLabel();
+        $label = $structuralOnly ? null : $column->getLabel();
         $labelHtml = $label instanceof Htmlable ? $label->toHtml() : null;
 
         return [
             'key' => $column->getName(),
             // The header drops its own `aria-label` for decorated columns —
             // stock has none there, and the rendered markup names itself.
-            'label' => ColumnLabel::plain($column),
+            'label' => $structuralOnly ? '' : ColumnLabel::plain($column),
             'labelHtml' => $labelHtml,
             'headerTooltip' => $headerTooltip instanceof Htmlable ? $headerTooltip->toHtml() : $headerTooltip,
             // Developer-authored `extraHeaderAttributes()`. Per column, not per
             // record — the header renders once.
-            'extraHeaderAttributes' => $column->getExtraHeaderAttributes(),
+            'extraHeaderAttributes' => $structuralOnly ? [] : $column->getExtraHeaderAttributes(),
             'type' => $this->columnType($column),
             'sortable' => $column->isSortable(),
             'individuallySearchable' => $column->isIndividuallySearchable(),
@@ -506,7 +529,7 @@ final class SchemaSerializer
      *
      * @return array<string, array{label: string, wrapHeader: bool, alignment: ?string, hiddenFrom: ?string, visibleFrom: ?string}>
      */
-    private function columnGroups(Table $table): array
+    private function columnGroups(Table $table, bool $structuralOnly = false): array
     {
         $groups = [];
 
@@ -514,7 +537,7 @@ final class SchemaSerializer
             $alignment = $group->getAlignment();
 
             $groups[$key] = [
-                'label' => (string) $group->getLabel(),
+                'label' => $structuralOnly ? '' : (string) $group->getLabel(),
                 'wrapHeader' => $group->canHeaderWrap(),
                 'alignment' => $alignment instanceof Alignment ? $alignment->value : $alignment,
                 'hiddenFrom' => $group->getHiddenFrom(),
@@ -548,7 +571,7 @@ final class SchemaSerializer
      *
      * @return array{groups: list<array{id: string, label: string}>, directionSettingHidden: bool, settingsInDropdownOnDesktop: bool, collapsedByDefault: bool, settingsHidden: bool, triggerHtml: string}|null
      */
-    private function grouping(Table $table): ?array
+    private function grouping(Table $table, bool $structuralOnly = false): ?array
     {
         $groups = $table->getGroups();
 
@@ -561,7 +584,7 @@ final class SchemaSerializer
         foreach ($groups as $group) {
             $serializedGroups[] = [
                 'id' => $group->getId(),
-                'label' => (string) $group->getLabel(),
+                'label' => $structuralOnly ? '' : (string) $group->getLabel(),
             ];
         }
 

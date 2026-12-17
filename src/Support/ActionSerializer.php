@@ -30,7 +30,7 @@ final class ActionSerializer
     /**
      * @return array{record: list<array<string, mixed>>, bulk: list<array<string, mixed>>, toolbar: list<array<string, mixed>>, header: list<array<string, mixed>>}
      */
-    public function serializeStructure(Table $table): array
+    public function serializeStructure(Table $table, bool $structuralOnly = false): array
     {
         $record = [];
 
@@ -38,8 +38,8 @@ final class ActionSerializer
             if ($item instanceof ActionGroup) {
                 $record[] = [
                     'type' => 'group',
-                    'label' => $this->stringable($item->getLabel()),
-                    'iconHtml' => $this->iconHtml($item->getIcon()),
+                    'label' => $structuralOnly ? null : $this->stringable($item->getLabel()),
+                    'iconHtml' => $structuralOnly ? null : $this->iconHtml($item->getIcon()),
                     'actions' => array_values(array_map(
                         fn (Action $action): string => $action->getName(),
                         $this->triggerSerializer->groupChildren($item),
@@ -60,14 +60,14 @@ final class ActionSerializer
 
         foreach ($table->getToolbarActions() as $item) {
             if ($item instanceof BulkAction) {
-                $bulk[] = ['type' => 'action', ...$this->triggerSerializer->serialize($item)];
+                $bulk[] = ['type' => 'action', ...$this->triggerSerializer->serialize($item, $structuralOnly)];
 
                 continue;
             }
 
             if (! $item instanceof ActionGroup) {
                 if ($item->isVisible()) {
-                    $toolbar[] = ['type' => 'action', ...$this->triggerSerializer->serialize($item)];
+                    $toolbar[] = ['type' => 'action', ...$this->triggerSerializer->serialize($item, $structuralOnly)];
                 }
 
                 continue;
@@ -80,17 +80,17 @@ final class ActionSerializer
 
             foreach ($this->triggerSerializer->groupChildren($item) as $action) {
                 if ($action instanceof BulkAction) {
-                    $bulkChildren[] = $this->triggerSerializer->serialize($action);
+                    $bulkChildren[] = $this->triggerSerializer->serialize($action, $structuralOnly);
                 } elseif ($action->isVisible()) {
-                    $toolbarChildren[] = $this->triggerSerializer->serialize($action);
+                    $toolbarChildren[] = $this->triggerSerializer->serialize($action, $structuralOnly);
                 }
             }
 
             if ($bulkChildren !== []) {
                 $bulk[] = [
                     'type' => 'group',
-                    'label' => $this->stringable($item->getLabel()),
-                    'iconHtml' => $this->iconHtml($item->getIcon()),
+                    'label' => $structuralOnly ? null : $this->stringable($item->getLabel()),
+                    'iconHtml' => $structuralOnly ? null : $this->iconHtml($item->getIcon()),
                     'actions' => $bulkChildren,
                 ];
             }
@@ -98,8 +98,8 @@ final class ActionSerializer
             if ($toolbarChildren !== []) {
                 $toolbar[] = [
                     'type' => 'group',
-                    'label' => $this->stringable($item->getLabel()),
-                    'iconHtml' => $this->iconHtml($item->getIcon()),
+                    'label' => $structuralOnly ? null : $this->stringable($item->getLabel()),
+                    'iconHtml' => $structuralOnly ? null : $this->iconHtml($item->getIcon()),
                     'actions' => $toolbarChildren,
                 ];
             }
@@ -109,7 +109,7 @@ final class ActionSerializer
             'record' => $record,
             'bulk' => $bulk,
             'toolbar' => $toolbar,
-            'header' => $this->serializeHeaderActions($table),
+            'header' => $this->serializeHeaderActions($table, $structuralOnly),
         ];
     }
 
@@ -123,7 +123,7 @@ final class ActionSerializer
      *
      * @return list<array<string, mixed>>
      */
-    private function serializeHeaderActions(Table $table): array
+    private function serializeHeaderActions(Table $table, bool $structuralOnly = false): array
     {
         $header = [];
 
@@ -136,7 +136,7 @@ final class ActionSerializer
                 $header[] = [
                     'type' => 'action',
                     'bulk' => $item instanceof BulkAction,
-                    ...$this->triggerSerializer->serialize($item),
+                    ...$this->triggerSerializer->serialize($item, $structuralOnly),
                 ];
 
                 continue;
@@ -149,7 +149,7 @@ final class ActionSerializer
                     continue;
                 }
 
-                $children[] = $this->triggerSerializer->serialize($action);
+                $children[] = $this->triggerSerializer->serialize($action, $structuralOnly);
             }
 
             if ($children === []) {
@@ -161,8 +161,8 @@ final class ActionSerializer
                 // A group whose every action is bulk (i.e. a `BulkActionGroup`)
                 // hides as a whole, like stock's dropdown-level `x-show`.
                 'bulk' => ! $item->hasNonBulkAction(),
-                'label' => $this->stringable($item->getLabel()),
-                'iconHtml' => $this->iconHtml($item->getIcon()),
+                'label' => $structuralOnly ? null : $this->stringable($item->getLabel()),
+                'iconHtml' => $structuralOnly ? null : $this->iconHtml($item->getIcon()),
                 'actions' => $children,
             ];
         }

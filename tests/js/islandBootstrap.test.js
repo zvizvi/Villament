@@ -180,6 +180,55 @@ describe('island bootstrap on Livewire morphs', () => {
         expect(first.querySelector('[data-villament]').contains(slot)).toBe(true)
     })
 
+    /**
+     * The handshake: a Livewire request names the mounted islands, so the
+     * server can leave the first page out of a config the morph would
+     * discard under `wire:ignore` anyway.
+     */
+    function versionedIsland(id, schemaVersion) {
+        const wrapper = document.createElement('div')
+        wrapper.innerHTML = `<div data-villament><script type="application/json" data-villament-config>${JSON.stringify({ livewireId: id, schemaVersion })}</script></div>`
+
+        return wrapper
+    }
+
+    function requestHeaders() {
+        const options = { headers: {} }
+        hooks['request']({ options })
+
+        return options.headers
+    }
+
+    it('names the mounted islands on a Livewire request', async () => {
+        await import('../../resources/js/index.js')
+
+        const first = versionedIsland('page', 'aaa')
+        document.body.appendChild(first)
+        hooks['morph.added']({ el: first })
+
+        const second = versionedIsland('relation-manager', 'bbb')
+        document.body.appendChild(second)
+        hooks['morph.added']({ el: second })
+
+        expect(requestHeaders()['X-Villament-Islands']).toBe('page:aaa,relation-manager:bbb')
+    })
+
+    it('stops naming an island once it is torn down', async () => {
+        await import('../../resources/js/index.js')
+
+        const added = versionedIsland('rm-4', 'ccc')
+        document.body.appendChild(added)
+        hooks['morph.added']({ el: added })
+
+        expect(requestHeaders()['X-Villament-Islands']).toBe('rm-4:ccc')
+
+        added.remove()
+        hooks['morph.removed']({ el: added })
+        await Promise.resolve()
+
+        expect(requestHeaders()['X-Villament-Islands']).toBeUndefined()
+    })
+
     it('hooks Livewire on livewire:init when it loads later', async () => {
         delete window.Livewire
         await import('../../resources/js/index.js')
