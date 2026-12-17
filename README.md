@@ -226,7 +226,7 @@ A fully client-rendered item is faster than stock from about ten rows, and its r
 | A `table()` repeater with a `Hidden` field | Filament renders the field inside the `<tr>` but outside any cell, which the HTML parser moves out of the row, so there is no cell for the browser to own | The structure stays in the browser; the rows render on the server |
 | `live()` fields **inside** a row, searchable selects, file uploads, `itemLabel()` closures re-evaluated on change | They talk to the server anyway | Unchanged. With client rendering, the server units are re-rendered into the row's slot on every request |
 
-A browser clone is exact only when the whole item is client-rendered (see above). An item with any server unit clones through the server.
+A browser clone is exact only when the whole item is client-rendered (see above). An item with any server unit clones through the server, and so does a repeater with an `itemLabel()` closure: the copy would carry the blank row's label where stock shows the source row's. A string `itemLabel()` keeps the browser clone.
 
 `->clientStructure(false)` turns a `ClientRepeater` back into a stock `Repeater`. It also accepts a closure. By default the structure is client-side unless the item carries an `afterStateHydrated()` closure of the app's own (a hook of the field's own package, anything under `vendor/`, is the field's): the template is filled on every render, so such a hook would run on every request rather than only when an item is added. Call `->clientStructure()` explicitly when the hook is pure.
 

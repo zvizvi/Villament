@@ -113,6 +113,11 @@ class ClientRepeaterVariantsPage extends Page
                 ClientRepeater::make('opted_out')->schema($field())->clientStructure(false),
                 ClientRepeater::make('empty')->schema($field())->defaultItems(0),
                 ClientRepeater::make('full')->schema($field())->defaultItems(2)->maxItems(2)->cloneable()->labelBetweenItems('or'),
+                // The header label is rendered per row on the server: a
+                // closure sends cloning there, a string does not.
+                ClientRepeater::make('clone_label_closure')->schema($field())->cloneable()
+                    ->itemLabel(fn (array $state): ?string => $state['name'] ?? null),
+                ClientRepeater::make('clone_label_string')->schema($field())->cloneable()->itemLabel('Row'),
             ]);
     }
 

@@ -157,6 +157,15 @@ it('clones in the browser only when every field draws its value from the state',
         ->and(templateMeta($html, 'client_flat')['actions']['clone'])->toBeTrue();
 });
 
+it('clones through the server when an itemLabel() closure labels each row', function (): void {
+    $html = livewire(ClientRepeaterVariantsPage::class)->html();
+
+    // The template's header is the blank row's: a browser clone would label
+    // the copy with it. Only cloning goes back; add and delete stay.
+    expect(templateMeta($html, 'clone_label_closure')['actions'])->toMatchArray(['clone' => false, 'add' => true, 'delete' => true])
+        ->and(templateMeta($html, 'clone_label_string')['actions']['clone'])->toBeTrue();
+});
+
 it('saves a browser clone exactly like a stock clone', function (): void {
     $component = livewire(RepeaterFormPage::class);
     $items = items($component, 'client_flat');

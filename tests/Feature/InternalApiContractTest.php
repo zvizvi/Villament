@@ -362,6 +362,8 @@ $methodContract = [
 ];
 
 $propertyContract = [
+    // `CloneSafety`: an `itemLabel()` closure is read raw, not evaluated.
+    [Repeater::class, 'itemLabel'],
     [ListRecords::class, 'tableSort'],
     [ListRecords::class, 'tableSearch'],
     [ListRecords::class, 'tableColumnSearches'],
