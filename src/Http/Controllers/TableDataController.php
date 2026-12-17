@@ -37,10 +37,22 @@ final class TableDataController
         $resourceClass = $this->registry->resolve($panel, $resource);
         abort_if($resourceClass === null, 404);
 
-        abort_unless($resourceClass::canViewAny(), 403);
-
+        // Only a List page that opted in is served: a resource that never
+        // took the island has no business answering here, however the user
+        // fares on `canViewAny()`. 404, as on the relation endpoint, so the
+        // answer does not distinguish "not opted in" from "not a resource".
         $pageClass = $this->registry->resolveListPage($resourceClass);
         abort_if($pageClass === null, 404);
+
+        // The host page's own access checks, as stock runs them on mount and
+        // hydrate and as the relation endpoint replays them:
+        // `authorizeResourceAccess()` is the resource's own access
+        // (`canViewAny()` by default), and `canAccess()` is whatever the
+        // page restricts beyond it. Checking
+        // `canViewAny()` alone would serve a page its author closed to this
+        // user.
+        $pageClass::authorizeResourceAccess();
+        abort_unless($pageClass::canAccess(), 403);
 
         $this->harness->forPage($pageClass);
 

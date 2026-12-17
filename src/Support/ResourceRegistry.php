@@ -63,20 +63,25 @@ final class ResourceRegistry
     }
 
     /**
-     * The List page class the harness should drive. Prefers the page carrying
-     * HasVillamentTable over the plain `index` page: Filament keys its session
-     * persistence (column manager, etc.) by component class, so the harness
-     * must be the SAME class as the island's host page to read that state —
-     * and it also inherits any page-level `table()` customizations.
+     * The List page class the harness should drive: the page carrying
+     * HasVillamentTable. Filament keys its session persistence (column
+     * manager, etc.) by component class, so the harness must be the SAME
+     * class as the island's host page to read that state — and it also
+     * inherits any page-level `table()` customizations.
+     *
+     * There is deliberately no fallback to a plain `index` page. The plugin
+     * sits on the whole panel, so serving a resource whose List page never
+     * opted in would hand its table out as JSON to anyone passing
+     * `canViewAny()`, island or no island. No opted-in page means the
+     * endpoint does not serve the resource at all (404), as on the relation
+     * endpoint.
      *
      * @param  class-string<\Filament\Resources\Resource>  $resourceClass
      * @return class-string<ListRecords>|null
      */
     public function resolveListPage(string $resourceClass): ?string
     {
-        $pages = $resourceClass::getPages();
-
-        foreach ($pages as $registration) {
+        foreach ($resourceClass::getPages() as $registration) {
             $pageClass = $registration->getPage();
 
             if (
@@ -87,8 +92,6 @@ final class ResourceRegistry
             }
         }
 
-        $indexPage = isset($pages['index']) ? $pages['index']->getPage() : null;
-
-        return ($indexPage !== null && is_subclass_of($indexPage, ListRecords::class)) ? $indexPage : null;
+        return null;
     }
 }
