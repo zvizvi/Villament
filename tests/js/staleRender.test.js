@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearStaleRender } from '../../resources/js/support/staleRender.js'
+import { clearStaleRender, SLOT_FAMILIES } from '../../resources/js/support/staleRender.js'
 
 vi.mock('../../resources/js/components/VueTable.vue', () => ({
     default: { name: 'VueTableStub', template: '<table data-test-table></table>' },
@@ -52,6 +52,37 @@ describe('clearStaleRender', () => {
 
         expect(slot).not.toBeNull()
         expect(slot.querySelector('[data-teleported]')).not.toBeNull()
+    })
+
+    it('hands back the reorder trigger slot as well', () => {
+        document.body.innerHTML = restoredIsland().replaceAll('data-villament-filters-slot', 'data-villament-reorder-slot')
+
+        clearStaleRender(document.querySelector('[data-villament]'))
+
+        const slot = document.querySelector('[data-villament-slots] > [data-villament-reorder-slot="toolbar"]')
+
+        expect(slot).not.toBeNull()
+        expect(slot.querySelector('[data-teleported]')).not.toBeNull()
+    })
+
+    it('knows every slot family the Blade partials render', () => {
+        // A family missing from the list is thrown away with the island that
+        // adopted it; `reorder` was, and the trigger never came back.
+        const partials = import.meta.glob('../../resources/views/partials/*.blade.php', {
+            query: '?raw',
+            import: 'default',
+            eager: true,
+        })
+        const rendered = new Set()
+
+        for (const source of Object.values(partials)) {
+            for (const match of source.matchAll(/data-villament-([a-z-]+)-slot\b/g)) {
+                rendered.add(match[1])
+            }
+        }
+
+        expect(rendered.size).toBeGreaterThan(0)
+        expect([...rendered].filter((family) => ! SLOT_FAMILIES.includes(family))).toEqual([])
     })
 
     it('leaves a clean island alone', () => {
