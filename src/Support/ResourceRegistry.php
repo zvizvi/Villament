@@ -63,20 +63,22 @@ final class ResourceRegistry
     }
 
     /**
-     * The List page class the harness should drive. Prefers the page carrying
-     * HasVillamentTable over the plain `index` page: Filament keys its session
-     * persistence (column manager, etc.) by component class, so the harness
-     * must be the SAME class as the island's host page to read that state —
-     * and it also inherits any page-level `table()` customizations.
+     * The List page class the harness should drive: the resource's page that
+     * carries HasVillamentTable. Filament keys its session persistence (column
+     * manager, etc.) by component class, so the harness must be the SAME
+     * class as the island's host page to read that state — and it also
+     * inherits any page-level `table()` customizations.
+     *
+     * Null when no page of the resource opted in. The plugin is registered on
+     * the whole panel, and a stock List page must not become a JSON endpoint
+     * because of it.
      *
      * @param  class-string<\Filament\Resources\Resource>  $resourceClass
      * @return class-string<ListRecords>|null
      */
     public function resolveListPage(string $resourceClass): ?string
     {
-        $pages = $resourceClass::getPages();
-
-        foreach ($pages as $registration) {
+        foreach ($resourceClass::getPages() as $registration) {
             $pageClass = $registration->getPage();
 
             if (
@@ -87,8 +89,6 @@ final class ResourceRegistry
             }
         }
 
-        $indexPage = isset($pages['index']) ? $pages['index']->getPage() : null;
-
-        return ($indexPage !== null && is_subclass_of($indexPage, ListRecords::class)) ? $indexPage : null;
+        return null;
     }
 }
