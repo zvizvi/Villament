@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Filament\Support\Contracts\HasLabel;
+use Filament\Tables\Columns\Column;
+use Illuminate\Support\HtmlString;
 use Zvizvi\Villament\Tests\Fixtures\Models\User;
 use Zvizvi\Villament\Tests\Fixtures\Resources\HookedUsers\Pages\HookedListUsers;
 
@@ -32,6 +35,25 @@ describe('html column labels', function (): void {
 
     it('keeps label itself the plain accessible text, never the markup', function (): void {
         expect(hookedColumn('email')['label'])->toBe('Email');
+    });
+
+    it('takes the name a decorated label gives itself, not the text of its popup', function (): void {
+        $label = new class('<span>Status<button>Apply</button></span>') extends HtmlString implements HasLabel
+        {
+            public function getLabel(): string
+            {
+                return 'Status';
+            }
+        };
+
+        $column = Column::configureUsing(
+            fn (Column $column): Column => $column->getName() === 'status' ? $column->label($label) : $column,
+            during: fn (): array => hookedColumn('status'),
+        );
+
+        expect($column)
+            ->label->toBe('Status')
+            ->labelHtml->toBe('<span>Status<button>Apply</button></span>');
     });
 
     it('leaves a plain label alone, with no labelHtml at all', function (): void {

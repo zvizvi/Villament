@@ -235,7 +235,8 @@ final class SummarySerializer
                 continue;
             }
 
-            $labels[$column->getName()] = (string) $column->getLabel();
+            // Printed as text, so a header decorated with markup gives its name.
+            $labels[$column->getName()] = ColumnLabel::plain($column);
         }
 
         return [

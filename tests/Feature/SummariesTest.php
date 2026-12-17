@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use Filament\Support\Contracts\HasLabel;
+use Filament\Tables\Columns\Column;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\HtmlString;
 use Zvizvi\Villament\Tests\Fixtures\Models\User;
 use Zvizvi\Villament\Tests\Fixtures\Resources\Users\UserResource;
 
@@ -17,6 +20,18 @@ afterEach(function (): void {
     UserResource::$hasPageSummary = true;
     UserResource::$hasAllTableSummary = true;
 });
+
+/** A header carrying a popup with text of its own, beside the column's name. */
+function namedHeaderLabel(): HtmlString
+{
+    return new class('<span>Logins<button>Apply</button><button>Close</button></span>') extends HtmlString implements HasLabel
+    {
+        public function getLabel(): string
+        {
+            return 'Logins';
+        }
+    };
+}
 
 it('computes the all-records summary server-side, respecting active filters', function (): void {
     User::factory()->count(3)->create(['status' => 'active', 'logins_count' => 10]);
@@ -78,6 +93,20 @@ it('emits the header row labelling every summarized column, above a page summary
         // Only summarized columns are labelled — 'name' has no summarizer.
         ->and($header['labels'])->toBe(['logins_count' => 'Logins count']);
 });
+
+it('labels the header row with plain text when the column header is decorated with markup', function (HtmlString $label): void {
+    User::factory()->count(24)->create(['logins_count' => 5]);
+
+    $payload = Column::configureUsing(
+        fn (Column $column): Column => $column->getName() === 'logins_count' ? $column->label($label) : $column,
+        during: fn () => getJson('/admin/villament/users/data?perPage=5')->assertOk(),
+    );
+
+    expect($payload->json('summaries.header.labels'))->toBe(['logins_count' => 'Logins']);
+})->with([
+    'markup alone' => fn (): HtmlString => new HtmlString("<span class=\"fcf-header\">\n    <span>Logins</span>\n</span>"),
+    'markup that names its column' => fn (): HtmlString => namedHeaderLabel(),
+]);
 
 it('honors the summaries() toggles for each row independently', function (): void {
     User::factory()->count(24)->create(['logins_count' => 5]);
