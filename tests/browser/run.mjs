@@ -918,6 +918,31 @@ test('relation manager with URL state: the back button after wire:navigate retur
     assert.equal(await page.locator('[data-villament] [data-villament-mount]').count(), 1, 'one island, no stale copy')
 })
 
+test('a row link follows the panel\'s spa(): through wire:navigate when on, a page load when off', async (page) => {
+    const opensWithoutPageLoad = async () => {
+        await page.goto(`${baseUrl}/admin/tabbed-users`)
+        await settle(page)
+        await islandTexts(page)
+        await page.evaluate(() => { window.villamentSamePage = true })
+        await page.locator('[data-villament] tbody a.fi-ta-col').first().click()
+        await page.waitForURL(/team-relations$/)
+        await page.waitForLoadState()
+
+        return page.evaluate(() => window.villamentSamePage === true)
+    }
+
+    assert.equal(await opensWithoutPageLoad(), false)
+
+    // `tests/browser/app.php` turns the panel's `spa()` on for this cookie.
+    await page.context().addCookies([{ name: 'villament_spa', value: '1', url: baseUrl }])
+
+    try {
+        assert.equal(await opensWithoutPageLoad(), true)
+    } finally {
+        await page.context().clearCookies({ name: 'villament_spa' })
+    }
+})
+
 test('a List page: the back button after wire:navigate returns to the sorted rows and keeps the sort in the URL', async (page) => {
     const names = async () => (await islandTexts(page)).map((text) => text.split('\t')[0].trim())
 

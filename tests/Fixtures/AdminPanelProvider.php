@@ -32,6 +32,8 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            // On where a browser scenario asks for it (`tests/browser/app.php`).
+            ->spa(fn (): bool => (bool) config('villament-tests.spa', false))
             ->pages([
                 Pages\RepeaterFormPage::class,
                 Pages\ClientRepeaterVariantsPage::class,

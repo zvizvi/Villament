@@ -35,6 +35,7 @@ $testCase = new class('browser') extends TestCase
         $app['config']->set('cache.default', 'file');
         $app['config']->set('cache.stores.file.path', self::$storage.'/cache');
         $app['config']->set('app.debug', true);
+        $app['config']->set('villament-tests.spa', isset($_COOKIE['villament_spa']));
         // phpunit.xml's key, which `php -S` does not read.
         $app['config']->set('app.key', 'base64:2fl+Ktvkfl+Fuz4Qp/A75G2RTiWVA/ZoKZvp6fiiM10=');
         $app->useStoragePath(self::$storage);

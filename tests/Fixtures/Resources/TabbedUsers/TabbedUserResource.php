@@ -12,6 +12,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Zvizvi\Villament\Tests\Fixtures\Models\User;
 use Zvizvi\Villament\Tests\Fixtures\Resources\TabbedUsers\Pages\TabbedListUsers;
+use Zvizvi\Villament\Tests\Fixtures\Resources\TeamRelations\TeamRelationsResource;
 
 /**
  * A table that differs between its tabs, which Filament supports: the
@@ -37,6 +38,7 @@ class TabbedUserResource extends Resource
                     ->query(fn (Builder $query): Builder => $query->whereNotNull('email'))
                     ->hidden($offPending),
             ])
+            ->recordUrl(fn (): string => TeamRelationsResource::getUrl('index'))
             ->defaultSort('name');
     }
 

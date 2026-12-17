@@ -106,6 +106,14 @@ describe('VueTable cell click model (server-resolved)', () => {
         return wrapper
     }
 
+    it('puts wire:navigate on a cell link when the server says the url opens in SPA mode', () => {
+        const cell = { type: 'text', formatted: 'Jane', wrapper: 'a', url: '/admin/users/7', newTab: false }
+
+        expect(mountTable({ ...cell, wireNavigate: true }).get('a.fi-ta-col').attributes('wire:navigate')).toBeDefined()
+        wrapper.unmount()
+        expect(mountTable({ ...cell, wireNavigate: false }).get('a.fi-ta-col').attributes('wire:navigate')).toBeUndefined()
+    })
+
     it('honors a div wrapper even when the record has a url (disabledClick)', () => {
         const wrapper = mountTable(
             { type: 'text', formatted: 'Jane', wrapper: 'div', url: null, click: null },

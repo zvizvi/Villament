@@ -1145,6 +1145,21 @@ function cellWrapperNewTab(cellValue, record) {
 }
 
 /**
+ * `wire:navigate` on a cell's link, as stock's `generate_href_html()` writes
+ * it. Whether to is the server's answer: the panel's `spa()`, its url
+ * exceptions and the new-tab setting are all decided in `RecordSerializer`.
+ *
+ * @param {?object} cellValue
+ * @param {object} record
+ * @returns {object}
+ */
+function cellWrapperNavigateAttrs(cellValue, record) {
+    const navigates = cellValue?.wrapper ? cellValue.wireNavigate : record.urlWireNavigate
+
+    return cellWrapperUrl(cellValue, record) && navigates ? { 'wire:navigate': '' } : {}
+}
+
+/**
  * Runs whatever a button-wrapped cell invokes. The three shapes mirror the
  * stock blade's own branches: mount a table action, call a column action, or
  * call a method of that name on the page component.
@@ -2135,6 +2150,7 @@ function recordCellClasses(column, cellValue = null) {
                                                 :disabled="isCellPending(cell.getValue(), item.row.original) || undefined"
                                                 :href="cellWrapperUrl(cell.getValue(), item.row.original) || undefined"
                                                 :target="cellWrapperUrl(cell.getValue(), item.row.original) && cellWrapperNewTab(cell.getValue(), item.row.original) ? '_blank' : undefined"
+                                                v-bind="cellWrapperNavigateAttrs(cell.getValue(), item.row.original)"
                                                 :rel="cellWrapperUrl(cell.getValue(), item.row.original) && cellWrapperNewTab(cell.getValue(), item.row.original) ? 'noopener noreferrer' : undefined"
                                                 @click="onCellClick(cell.getValue(), item.row.original, $event)"
                                             >
