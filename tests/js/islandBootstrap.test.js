@@ -109,9 +109,9 @@ describe('island bootstrap on Livewire morphs', () => {
         return wrapper
     }
 
-    function adoptSlot(island) {
+    function adoptSlot(island, family = 'filters') {
         const slot = document.createElement('div')
-        slot.setAttribute('data-villament-filters-slot', 'toolbar')
+        slot.setAttribute(`data-villament-${family}-slot`, 'toolbar')
         slot.innerHTML = '<div class="fi-dropdown"></div>'
         island.querySelector('[data-villament-mount]').appendChild(slot)
 
@@ -162,6 +162,22 @@ describe('island bootstrap on Livewire morphs', () => {
 
         const added = newIslandBefore(old, 'page')
         old.remove()
+        hooks['morph.added']({ el: added })
+
+        expect(slot.parentElement).toBe(wrapper.querySelector('[data-villament-slots]'))
+    })
+
+    it('hands the adopted reorder trigger slot back when a morph replaces the island', async () => {
+        await import('../../resources/js/index.js')
+
+        const wrapper = replaceableIsland('page')
+        const old = wrapper.querySelector('[data-villament]')
+        hooks['morph.added']({ el: old })
+        const slot = adoptSlot(old, 'reorder')
+
+        // The new island mounts before the old one unmounts, so the old
+        // island's `NativeSlot` never returns the trigger home itself.
+        const added = newIslandBefore(old, 'page')
         hooks['morph.added']({ el: added })
 
         expect(slot.parentElement).toBe(wrapper.querySelector('[data-villament-slots]'))

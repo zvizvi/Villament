@@ -20,6 +20,7 @@ function restoredIsland() {
                 <div data-villament-mount>
                     <table data-stale-table>
                         <tr><td><div data-villament-filters-slot="toolbar" data-villament-owner="lw-1"><span data-teleported>filters</span></div></td></tr>
+                        <tr><td><div data-villament-reorder-slot="toolbar" data-villament-owner="lw-1"><button data-teleported-reorder>reorder</button></div></td></tr>
                     </table>
                 </div>
             </div>
@@ -52,6 +53,20 @@ describe('clearStaleRender', () => {
 
         expect(slot).not.toBeNull()
         expect(slot.querySelector('[data-teleported]')).not.toBeNull()
+    })
+
+    it('hands the adopted reorder trigger slot back to a holder too', () => {
+        document.body.innerHTML = restoredIsland()
+
+        clearStaleRender(document.querySelector('[data-villament]'))
+
+        // The reorder trigger is a `NativeSlot` family like `hook`: left out
+        // of the rescue list, the stale copy took it with it and the fresh
+        // island found the holder empty - no reorder trigger, ever.
+        const slot = document.querySelector('[data-villament-slots] > [data-villament-reorder-slot="toolbar"]')
+
+        expect(slot).not.toBeNull()
+        expect(slot.querySelector('[data-teleported-reorder]')).not.toBeNull()
     })
 
     it('leaves a clean island alone', () => {
