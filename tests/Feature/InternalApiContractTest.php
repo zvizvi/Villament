@@ -302,6 +302,9 @@ $methodContract = [
     [Repeater::class, 'getMinItems'],
     [Repeater::class, 'getMaxItems'],
     [Repeater::class, 'hasItemNumbers'],
+    // `CloneSafety`: the collapse / expand buttons are header actions too.
+    [Repeater::class, 'getCollapseActionName'],
+    [Repeater::class, 'getExpandActionName'],
     [Schema::class, 'fill'],
     [Schema::class, 'getFlatComponents'],
     // `ActionBehavior`: what tells a restyled action from a re-programmed one.
@@ -399,6 +402,41 @@ $propertyContract = [
     [Action::class, 'beforeFormValidated'],
     [Action::class, 'afterFormValidated'],
     [Action::class, 'schema'],
+    // `CloneSafety`: an `itemLabel()` closure labels the blank template's
+    // header, not the source row's, so cloning goes to the server.
+    [Repeater::class, 'itemLabel'],
+    // `ActionBehavior::hasStateDependentPresentation()`: every property
+    // that reaches a header action's trigger markup, read for app closures.
+    [Action::class, 'alpineClickHandler'],
+    [Action::class, 'authorization'],
+    [Action::class, 'authorizationMessage'],
+    [Action::class, 'badge'],
+    [Action::class, 'badgeColor'],
+    [Action::class, 'badgeTooltip'],
+    [Action::class, 'color'],
+    [Action::class, 'defaultColor'],
+    [Action::class, 'defaultSize'],
+    [Action::class, 'defaultView'],
+    [Action::class, 'extraAttributes'],
+    [Action::class, 'groupedIcon'],
+    [Action::class, 'hasAuthorizationTooltip'],
+    [Action::class, 'icon'],
+    [Action::class, 'iconPosition'],
+    [Action::class, 'iconSize'],
+    [Action::class, 'isDisabled'],
+    [Action::class, 'isHidden'],
+    [Action::class, 'isLabelHidden'],
+    [Action::class, 'isOutlined'],
+    [Action::class, 'isVisible'],
+    [Action::class, 'keyBindings'],
+    [Action::class, 'label'],
+    [Action::class, 'labeledFromBreakpoint'],
+    [Action::class, 'shouldOpenUrlInNewTab'],
+    [Action::class, 'size'],
+    [Action::class, 'tooltip'],
+    [Action::class, 'url'],
+    [Action::class, 'view'],
+    [Action::class, 'viewData'],
 ];
 
 it('still finds every Filament method the package calls', function (string $class, string $method): void {

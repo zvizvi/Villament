@@ -55,7 +55,9 @@ use Zvizvi\Villament\Forms\Support\Renderability;
  * modal, form, lifecycle hooks, a replaced `action()`), `extraItemActions()`,
  * a `live()` repeater or one with `afterStateUpdated()`, the `table()`
  * layout, `generateUuidUsing(false)`, and cloning an item that is not fully
- * client-renderable. See DECISIONS.md.
+ * client-renderable or whose header may depend on the row (an `itemLabel()`
+ * closure, a header action's presentation closure — the copy would carry
+ * the blank template's header). See DECISIONS.md.
  */
 class ClientRepeater extends Repeater
 {
@@ -628,7 +630,21 @@ class ClientRepeater extends Repeater
                 && ActionBehavior::isPristine($action, expectsLivewireClickHandler: $operation !== 'reorder');
 
             if ($isClient && ($operation === 'clone')) {
-                $isClient = $this->memo('clone', fn (): bool => CloneSafety::isSafe($this));
+                // The copy carries the blank template's header, so every
+                // action the header renders — not just clone itself — has
+                // to present the same on a blank row as on the source row.
+                $headerActions = array_values(array_filter([
+                    $this->getAction($this->getCloneActionName()),
+                    $this->getAction($this->getDeleteActionName()),
+                    $this->getAction($this->getMoveUpActionName()),
+                    $this->getAction($this->getMoveDownActionName()),
+                    $this->getAction($this->getReorderActionName()),
+                    $this->getAction($this->getCollapseActionName()),
+                    $this->getAction($this->getExpandActionName()),
+                    ...$this->getExtraItemActions(),
+                ], fn (mixed $headerAction): bool => $headerAction instanceof Action));
+
+                $isClient = $this->memo('clone', fn (): bool => CloneSafety::isSafe($this, $headerActions));
             }
 
             $this->clientActions[$operation] = $isClient;

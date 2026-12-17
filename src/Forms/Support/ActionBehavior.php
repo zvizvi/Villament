@@ -22,6 +22,13 @@ use ReflectionProperty;
  * hooks, a confirmation, a modal or form, a URL, a dispatched event, a custom
  * Alpine handler — and `disabled()`, whose state the browser would overwrite
  * when it recomputes the first / last move buttons.
+ *
+ * Presentation closures are the one exception, and only for cloning: a
+ * browser clone copies the BLANK template's header, so a header action whose
+ * presentation may read the row (`visible(fn)`, `label(fn)`, …) would show
+ * the blank row's version on the copy. `hasStateDependentPresentation()`
+ * tells `CloneSafety` to send that clone to the server instead. The action
+ * itself still runs in the browser on the rows the server rendered.
  */
 final class ActionBehavior
 {
@@ -36,6 +43,58 @@ final class ActionBehavior
         'beforeFormValidated',
         'afterFormValidated',
         'schema',
+    ];
+
+    /**
+     * Configuration that reaches an action's trigger markup — the header
+     * button a browser clone copies from the blank template. A closure of
+     * the app's own on any of these may be evaluated against the row (its
+     * state, its key in `$arguments`), so the blank row's button is not
+     * necessarily the source row's.
+     */
+    private const PRESENTATION_PROPERTIES = [
+        'alpineClickHandler',
+        'authorization',
+        'authorizationMessage',
+        'badge',
+        'badgeColor',
+        'badgeTooltip',
+        'color',
+        'defaultColor',
+        'defaultSize',
+        'defaultView',
+        'extraAttributes',
+        'groupedIcon',
+        'hasAuthorizationTooltip',
+        'icon',
+        'iconPosition',
+        'iconSize',
+        'isDisabled',
+        'isHidden',
+        'isLabelHidden',
+        'isOutlined',
+        'isVisible',
+        'keyBindings',
+        'label',
+        'labeledFromBreakpoint',
+        'shouldOpenUrlInNewTab',
+        'size',
+        'tooltip',
+        'url',
+        'viewData',
+    ];
+
+    /**
+     * The trigger views Filament itself renders from the presentation
+     * properties above. Any other view is the app's own Blade, rendered for
+     * the blank row in the template, and may read the row it was given.
+     */
+    private const STOCK_VIEWS = [
+        Action::BADGE_VIEW,
+        Action::BUTTON_VIEW,
+        Action::GROUPED_VIEW,
+        Action::ICON_BUTTON_VIEW,
+        Action::LINK_VIEW,
     ];
 
     public static function isPristine(Action $action, bool $expectsLivewireClickHandler = true): bool
@@ -73,6 +132,38 @@ final class ActionBehavior
     }
 
     /**
+     * Whether this action's header markup may depend on the row it sits in:
+     * an app closure in its presentation, or a custom trigger view. Stock's
+     * own closures (the `visible(fn)` that follows `isDeletable()`, the
+     * `extraAttributes(fn)` that names the item for screen readers) and a
+     * presentation closure every action in the panel carries (a plugin's
+     * `Action::configureUsing()`) are what stock means here, not a
+     * per-row condition — the same exemption `isPristine()` gives hooks.
+     */
+    public static function hasStateDependentPresentation(Action $action): bool
+    {
+        $baseline = self::baseline();
+
+        $view = self::readProperty($action, 'view');
+
+        if (is_string($view)
+            && (! in_array($view, self::STOCK_VIEWS, strict: true))
+            && ($view !== self::readProperty($baseline, 'view'))) {
+            return true;
+        }
+
+        foreach (self::PRESENTATION_PROPERTIES as $property) {
+            foreach (self::closuresIn(self::readProperty($action, $property)) as $closure) {
+                if (self::isAppClosure($closure) && (! self::isGloballyConfigured($property, $closure, $baseline))) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Stock defines every structural action's callback inline in
      * `Repeater.php`; a callback declared anywhere else was replaced.
      */
@@ -89,21 +180,54 @@ final class ActionBehavior
     }
 
     /**
-     * A hook every action in the panel carries (another plugin's
-     * `Action::configureUsing()`, e.g. one setting its tenant context) is part
-     * of what "stock" means in this app, not a change made to this repeater's
-     * action: it is matched by the source of a freshly configured action's
-     * hook, since closures are new objects on every construction.
+     * A closure the app wrote, wherever it is hiding: declared outside
+     * Filament's packages, or captured by a Filament wrapper closure (a
+     * merged `extraAttributes()`, say) in its used variables.
      */
-    private static function isGloballyConfigured(string $property, mixed $value): bool
+    private static function isAppClosure(Closure $closure, int $depth = 0): bool
+    {
+        if (! Renderability::isFilamentClosure($closure)) {
+            return true;
+        }
+
+        if ($depth >= 3) {
+            return false;
+        }
+
+        foreach (self::capturedClosures($closure) as $captured) {
+            if (self::isAppClosure($captured, $depth + 1)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * A hook or presentation closure every action in the panel carries
+     * (another plugin's `Action::configureUsing()`, e.g. one setting its
+     * tenant context) is part of what "stock" means in this app, not a
+     * change made to this repeater's action: it is matched by the source of
+     * a freshly configured action's closure, since closures are new objects
+     * on every construction. The closures it captures count too, so an
+     * app closure wrapped by Filament is not mistaken for the global one
+     * just because both wrappers share a line.
+     */
+    private static function isGloballyConfigured(string $property, mixed $value, ?Action $baseline = null): bool
     {
         if (! $value instanceof Closure) {
             return false;
         }
 
-        $baseline = self::readProperty(self::baseline(), $property);
+        $signature = self::signatureOf($value);
 
-        return ($baseline instanceof Closure) && (self::sourceOf($baseline) === self::sourceOf($value));
+        foreach (self::closuresIn(self::readProperty($baseline ?? self::baseline(), $property)) as $candidate) {
+            if (self::signatureOf($candidate) === $signature) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -114,6 +238,59 @@ final class ActionBehavior
     private static function baseline(): Action
     {
         return Action::make('villament-baseline');
+    }
+
+    private static function signatureOf(Closure $closure, int $depth = 0): string
+    {
+        $signature = self::sourceOf($closure);
+
+        if ($depth >= 3) {
+            return $signature;
+        }
+
+        $captured = array_map(
+            fn (Closure $captured): string => self::signatureOf($captured, $depth + 1),
+            self::capturedClosures($closure),
+        );
+
+        sort($captured);
+
+        return $signature.'('.implode(',', $captured).')';
+    }
+
+    /**
+     * The closures `$closure` captured, at any depth of its used variables.
+     *
+     * @return list<Closure>
+     */
+    private static function capturedClosures(Closure $closure): array
+    {
+        return self::closuresIn((new ReflectionFunction($closure))->getClosureUsedVariables());
+    }
+
+    /**
+     * Every closure in `$value`, descending into arrays (`extraAttributes`
+     * is a list of attribute arrays and closures).
+     *
+     * @return list<Closure>
+     */
+    private static function closuresIn(mixed $value): array
+    {
+        if ($value instanceof Closure) {
+            return [$value];
+        }
+
+        if (! is_array($value)) {
+            return [];
+        }
+
+        $closures = [];
+
+        foreach ($value as $candidate) {
+            $closures = [...$closures, ...self::closuresIn($candidate)];
+        }
+
+        return $closures;
     }
 
     private static function sourceOf(Closure $closure): string
