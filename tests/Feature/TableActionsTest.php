@@ -38,6 +38,7 @@ afterEach(function (): void {
     UserResource::$heading = null;
     UserResource::$description = null;
     UserResource::$headerActions = null;
+    UserResource::$toolbarActions = null;
     UserResource::$recordActionsPosition = null;
     UserResource::$recordActionsAlignment = null;
     UserResource::$recordActionsColumnLabel = null;
@@ -202,6 +203,53 @@ describe('header actions', function (): void {
 
         expect(array_column(tableActionsConfig()['schema']['actions']['header'], 'name'))
             ->toBe(['visibleOne']);
+    });
+});
+
+describe('bulk actions', function (): void {
+    it('drops invisible bulk actions before they reach the client, like header and toolbar actions', function (): void {
+        UserResource::$toolbarActions = fn (): array => [
+            BulkAction::make('visibleStandalone')->action(fn () => null),
+            BulkAction::make('hiddenStandalone')
+                ->url('https://example.test/hidden-standalone')
+                ->hidden(),
+            BulkActionGroup::make([
+                BulkAction::make('visibleGrouped')->action(fn () => null),
+                BulkAction::make('hiddenGrouped')->action(fn () => null)->hidden(),
+            ]),
+            // Every child hidden: the group itself must not ship either, or
+            // the island renders a dropdown that opens empty.
+            BulkActionGroup::make([
+                BulkAction::make('hiddenOnly')->action(fn () => null)->hidden(),
+            ]),
+            // A mixed group splits — its hidden bulk child is dropped from
+            // the bulk half without taking the visible toolbar child with it.
+            ActionGroup::make([
+                Action::make('visiblePlain')->action(fn () => null),
+                BulkAction::make('hiddenMixed')->action(fn () => null)->hidden(),
+                BulkAction::make('visibleMixed')->action(fn () => null),
+            ]),
+        ];
+
+        $actions = tableActionsConfig()['schema']['actions'];
+        $bulk = $actions['bulk'];
+
+        // Standalone, then the two groups that still have a visible child —
+        // the all-hidden group is gone entirely.
+        expect($bulk)->toHaveCount(3)
+            ->and($bulk[0]['name'])->toBe('visibleStandalone')
+            ->and(array_column($bulk[1]['actions'], 'name'))->toBe(['visibleGrouped'])
+            ->and(array_column($bulk[2]['actions'], 'name'))->toBe(['visibleMixed'])
+            ->and(array_column($actions['toolbar'][0]['actions'], 'name'))->toBe(['visiblePlain']);
+
+        // Nothing about a hidden action travels: no name, no label, no url.
+        $payload = json_encode($bulk, flags: JSON_THROW_ON_ERROR);
+
+        expect($payload)->not->toContain('hiddenStandalone')
+            ->not->toContain('hiddenGrouped')
+            ->not->toContain('hiddenOnly')
+            ->not->toContain('hiddenMixed')
+            ->not->toContain('hidden-standalone');
     });
 });
 
