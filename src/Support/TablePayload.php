@@ -34,7 +34,6 @@ final class TablePayload
     {
         $table = $component->getTable();
         $records = $component->getTableRecords();
-        $schema = $this->schemaSerializer->serialize($table);
 
         // groupsOnly renders ONLY per-group summary rows — stock gates the
         // whole record row on `! $isGroupsOnly` and, tellingly, skips
@@ -80,7 +79,9 @@ final class TablePayload
             // closure whose answer changes while the page is open, and that
             // must not read as a schema drift.
             'pollingInterval' => $table->getPollingInterval(),
-            'schemaVersion' => $this->schemaSerializer->version($schema),
+            // Only the hash ships, never the schema — so only the structure
+            // is serialized to compute it (`versionFor()`).
+            'schemaVersion' => $this->schemaSerializer->versionFor($table),
         ];
     }
 }

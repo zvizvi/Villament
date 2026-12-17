@@ -63,7 +63,16 @@ final class ActionTriggerSerializer
     /**
      * @return array<string, mixed>
      */
-    public function serialize(Action $action): array
+    /**
+     * @param  bool  $structuralOnly  leave placeholders for the presentational
+     *                                fields (label, icon, badge, tooltip,
+     *                                class/style, extra attributes) the
+     *                                schema hash strips — see
+     *                                {@see SchemaSerializer::versionFor()};
+     *                                their closures are not evaluated
+     * @return array<string, mixed>
+     */
+    public function serialize(Action $action, bool $structuralOnly = false): array
     {
         // `getView()` is already authoritative for grouping: `ActionGroup`
         // stamps `defaultView(GROUPED_VIEW)` (or `BUTTON_VIEW` for a button
@@ -77,28 +86,30 @@ final class ActionTriggerSerializer
         $isAnchor = filled($url) && ! $isDisabled;
         $tag = $isAnchor ? 'a' : 'button';
 
-        $badge = $action->getBadge();
-        $label = $action->getLabel();
-        $tooltip = $action->getTooltip();
+        $badge = $structuralOnly ? null : $action->getBadge();
 
         return [
             'name' => $action->getName(),
             'view' => $view,
             'tag' => $tag,
-            'label' => $this->text($label),
+            'label' => $structuralOnly ? null : $this->text($action->getLabel()),
             // `hiddenLabel()`: the label survives only as the accessible name.
             'labelHidden' => $view !== 'grouped' && $action->isLabelHidden(),
-            'iconHtml' => $this->iconHtml($action, $view),
+            'iconHtml' => $structuralOnly ? null : $this->iconHtml($action, $view),
             'iconPosition' => $action->getIconPosition() === IconPosition::After ? 'after' : 'before',
             'badge' => $this->text($badge),
-            ...$this->badgeAttributes($action, $badge),
-            'tooltip' => $this->text($tooltip),
+            ...($structuralOnly
+                ? ['badgeClass' => null, 'badgeStyle' => null]
+                : $this->badgeAttributes($action, $badge)),
+            'tooltip' => $structuralOnly ? null : $this->text($action->getTooltip()),
             'disabled' => $isDisabled,
             'url' => $isAnchor ? $url : null,
             'newTab' => $isAnchor && $newTab,
             'wireNavigate' => $isAnchor && ! $newTab && FilamentView::hasSpaMode($url),
-            'extraAttributes' => $this->extraAttributes($action),
-            ...$this->attributes($action, $view, $isDisabled),
+            'extraAttributes' => $structuralOnly ? [] : $this->extraAttributes($action),
+            ...($structuralOnly
+                ? ['class' => '', 'style' => null]
+                : $this->attributes($action, $view, $isDisabled)),
         ];
     }
 
