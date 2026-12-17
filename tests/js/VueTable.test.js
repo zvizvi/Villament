@@ -504,7 +504,7 @@ describe('VueTable filters (native Livewire panel) + indicators', () => {
 
         // The empty state must NOT show just because `records` is empty. It is
         // Filament-native now, so the island governs only its VISIBILITY —
-        // the outlet is always in the DOM (the slot is adopted once, on mount).
+        // the outlet stays in the DOM (visibility is `v-show`, not `v-if`).
         expect(wrapper.get('[data-villament-empty-state-outlet]').isVisible()).toBe(false)
         expect(wrapper.findAll('tbody tr.fi-ta-summary-row')).toHaveLength(1)
 
@@ -729,6 +729,48 @@ describe('VueTable filters (native Livewire panel) + indicators', () => {
         expect(localWrapper.get('[data-villament-empty-state-outlet="empty-state"]').isVisible()).toBe(true)
 
         localWrapper.unmount()
+    })
+
+    it('keeps the native empty-state slot through a fetch error and a successful retry', async () => {
+        document.body.innerHTML = `
+            <div class="villament">
+                <div data-villament></div>
+                <div wire:ignore data-villament-slots style="display: none">
+                    <div data-villament-empty-state-slot="empty-state" data-villament-owner="lw-users"><div id="native-empty-state">No users yet</div></div>
+                </div>
+            </div>`
+        const island = document.querySelector('[data-villament]')
+
+        wrapper = mount(VueTable, {
+            props: { config: makeConfig(), rootElement: island },
+            attachTo: island,
+        })
+
+        // Adopted on mount, hidden while the table has records. Marking the
+        // live node proves it is MOVED through the error, never recreated:
+        // a recreated Alpine teleport clone would lose its state.
+        const nativeEmptyState = island.querySelector('[data-villament-empty-state-outlet="empty-state"] #native-empty-state')
+        expect(nativeEmptyState).not.toBeNull()
+        nativeEmptyState.dataset.marked = 'yes'
+
+        // A fetch fails: the error block replaces the table, outlet included.
+        fetchMock.mockRejectedValueOnce(new Error('Network down'))
+        await wrapper.get('.fi-ta-header-cell-sort-btn').trigger('click')
+        await vi.waitFor(() => expect(wrapper.find('.villament-error').exists()).toBe(true))
+
+        // The slot survived the outlet's unmount, back in its holder.
+        expect(document.querySelector('[data-villament-slots] #native-empty-state')).toBe(nativeEmptyState)
+
+        // The retry succeeds with no records: the fresh outlet re-adopts the
+        // very same node and reveals it.
+        await wrapper.get('.villament-error button').trigger('click')
+        await vi.waitFor(() => expect(wrapper.find('.villament-error').exists()).toBe(false))
+
+        const outlet = wrapper.get('[data-villament-empty-state-outlet="empty-state"]')
+        expect(outlet.isVisible()).toBe(true)
+        expect(outlet.find('#native-empty-state').element).toBe(nativeEmptyState)
+        expect(nativeEmptyState.dataset.marked).toBe('yes')
+        expect(document.querySelector('[data-villament-slots] [data-villament-empty-state-slot]')).toBeNull()
     })
 })
 

@@ -3,14 +3,15 @@
  * Adopts ONE server-rendered native slot element into this outlet, and hands
  * it back when the outlet is torn down.
  *
- * The always-present families (filters, column manager, custom header, empty
- * state) are adopted once from `VueTable.adoptNativeSlots()` — their outlets
- * never unmount, so a one-shot move is enough. This component exists for
- * outlets that come and go with the columns they live in: a slot appended into
- * a `<th>` would be destroyed together with that `<th>` the moment the column
- * is toggled off, and toggling it back on would find an empty outlet. Returning
- * the node to the exact parent it came from keeps it (and its Alpine teleport
- * clone) alive and re-adoptable.
+ * The always-present families (filters, column manager, custom header) are
+ * adopted once from `VueTable.adoptNativeSlots()` — their outlets never
+ * unmount, so a one-shot move is enough. This component exists for outlets
+ * that come and go: a `column-filter` slot appended into a `<th>` would be
+ * destroyed together with that `<th>` the moment the column is toggled off,
+ * and toggling it back on would find an empty outlet; the `empty-state`
+ * outlet likewise unmounts whenever a fetch error replaces the table.
+ * Returning the node to the exact parent it came from keeps it (and its
+ * Alpine teleport clone) alive and re-adoptable.
  *
  * A slot with no matching column and a column with no matching slot are both
  * fine and silent: the app decides which columns it teleports into.
