@@ -886,6 +886,15 @@ Stock prints `wire:poll.{interval}` on its content container (`HasContent`), whi
 2. **A poll is a quiet fetch nobody asked for.** It is skipped while any other fetch runs or a search waits for its debounce. A failure leaves the rows and sets no error. A schema drift stops the polling rather than reloading: the reload waits for the person's next fetch, since a modal may be open.
 3. **Background tabs (deviation).** Livewire drops 95% of the turns of a hidden tab; the island drops them all and catches up once when the tab is shown. `keep-alive` and `visible` mean what they mean in Livewire.
 
+## 2026-12-17 — The List endpoint serves only opted-in pages, under the page's own access checks
+
+The List data endpoint checked only the resource's `canViewAny()`, and `ResourceRegistry::resolveListPage()` fell back to a plain `index` page when no page carried `HasVillamentTable`. With the plugin on a panel, every resource's table was therefore fetchable as JSON by any `canViewAny()` user — including resources that never opted in, and List pages whose `canAccess()` restricts access beyond `canViewAny()`. The relation endpoint never had either hole; the List endpoint now follows it:
+
+- **No opted-in List page, no endpoint.** The fallback is gone; such a resource answers 404, indistinguishably from an unknown one.
+- **The page's checks run on every request.** `authorizeResourceAccess()` (the resource's own access, `canViewAny()` by default) and `canAccess()`, as stock runs them on mount/hydrate and as the relation endpoint replays them. Both were already pinned in `InternalApiContractTest`.
+
+`TableDataEndpointTest` covers both refusals (a stock-only resource, and a `RestrictedUsers` fixture whose page is admins-only while `canViewAny()` passes); each failed before the fix.
+
 ## Verified Filament v5 internal API map (§4.1, §4.8)
 
 Verified against **filament/filament v5.6.8** + **livewire/livewire v4.3.3** by reading installed vendor source on 2026-07-15. Paths relative to `vendor/filament/`.

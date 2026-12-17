@@ -15,6 +15,7 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Zvizvi\Villament\Tests\Fixtures\Resources\CursorUsers\CursorUserResource;
 use Zvizvi\Villament\Tests\Fixtures\Resources\HookedUsers\HookedUserResource;
 use Zvizvi\Villament\Tests\Fixtures\Resources\PickedUsers\PickedUserResource;
+use Zvizvi\Villament\Tests\Fixtures\Resources\RestrictedUsers\RestrictedUserResource;
 use Zvizvi\Villament\Tests\Fixtures\Resources\Stages\StageResource;
 use Zvizvi\Villament\Tests\Fixtures\Resources\TabbedUsers\TabbedUserResource;
 use Zvizvi\Villament\Tests\Fixtures\Resources\TeamRelations\TeamRelationsResource;
@@ -49,6 +50,7 @@ class AdminPanelProvider extends PanelProvider
                 CursorUserResource::class,
                 HookedUserResource::class,
                 TabbedUserResource::class,
+                RestrictedUserResource::class,
                 StageResource::class,
                 TeamRelationsResource::class,
             ])

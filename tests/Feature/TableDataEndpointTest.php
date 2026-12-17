@@ -33,6 +33,25 @@ describe('security', function (): void {
         getJson(ENDPOINT)->assertForbidden();
     });
 
+    it('returns 404 for a resource whose List page never opted in', function (): void {
+        // The plugin sits on the whole panel, but `ListTeams` and
+        // `ListTeamRelations` are plain stock List pages: no island, so no
+        // data endpoint either, however the user fares on `canViewAny()`
+        // (the acting admin passes it for both).
+        getJson('/admin/villament/teams/data')->assertNotFound();
+        getJson('/admin/villament/team-relations/data')->assertNotFound();
+    });
+
+    it('returns 403 when the List page restricts access beyond canViewAny', function (): void {
+        // `ListRestrictedUsers::canAccess()` is admins-only, while the
+        // resource's `canViewAny()` passes for every non-blocked user.
+        getJson('/admin/villament/restricted-users/data')->assertOk();
+
+        actingAs(User::factory()->create(['is_admin' => false, 'status' => 'active']));
+
+        getJson('/admin/villament/restricted-users/data')->assertForbidden();
+    });
+
     it('never returns records excluded by the resource global scope, even when searched', function (): void {
         User::factory()->count(3)->create();
         $banned = User::factory()->banned()->create(['name' => 'Banned Person']);
