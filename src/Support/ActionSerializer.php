@@ -58,15 +58,20 @@ final class ActionSerializer
         $bulk = [];
         $toolbar = [];
 
+        // Visibility is evaluated here for bulk actions too, not just
+        // toolbar ones: stock never renders an invisible action, and
+        // serializing one would ship its label/url to a client that then
+        // shows it as soon as records are selected. The server refusing the
+        // mount later does not un-leak it.
         foreach ($table->getToolbarActions() as $item) {
-            if ($item instanceof BulkAction) {
-                $bulk[] = ['type' => 'action', ...$this->triggerSerializer->serialize($item)];
-
-                continue;
-            }
-
             if (! $item instanceof ActionGroup) {
-                if ($item->isVisible()) {
+                if (! $item->isVisible()) {
+                    continue;
+                }
+
+                if ($item instanceof BulkAction) {
+                    $bulk[] = ['type' => 'action', ...$this->triggerSerializer->serialize($item)];
+                } else {
                     $toolbar[] = ['type' => 'action', ...$this->triggerSerializer->serialize($item)];
                 }
 
@@ -74,14 +79,20 @@ final class ActionSerializer
             }
 
             // Mixed groups split: bulk children join the bulk structure,
-            // the rest render as a regular toolbar group.
+            // the rest render as a regular toolbar group. A half left with
+            // no visible children is omitted below, so no empty dropdown
+            // ships.
             $bulkChildren = [];
             $toolbarChildren = [];
 
             foreach ($this->triggerSerializer->groupChildren($item) as $action) {
+                if (! $action->isVisible()) {
+                    continue;
+                }
+
                 if ($action instanceof BulkAction) {
                     $bulkChildren[] = $this->triggerSerializer->serialize($action);
-                } elseif ($action->isVisible()) {
+                } else {
                     $toolbarChildren[] = $this->triggerSerializer->serialize($action);
                 }
             }
