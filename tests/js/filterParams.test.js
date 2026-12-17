@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
     appendFilterParams,
     deleteFilterParams,
@@ -69,6 +69,66 @@ describe('readFilterParams', () => {
 
     it('returns null when no filter params are present', () => {
         expect(readFilterParams(new URLSearchParams('sort=name:asc&page=2'))).toBeNull()
+    })
+
+    describe('prototype pollution', () => {
+        afterEach(() => {
+            // If a regression lets a payload through, do not let it poison
+            // the rest of the suite.
+            delete Object.prototype.polluted
+        })
+
+        it('drops a top-level __proto__ segment instead of polluting Object.prototype', () => {
+            const params = new URLSearchParams('filters[__proto__][polluted]=yes')
+
+            expect(readFilterParams(params)).toBeNull()
+            expect({}.polluted).toBeUndefined()
+            expect(Object.prototype.polluted).toBeUndefined()
+        })
+
+        it('drops a nested __proto__ segment and keeps the legitimate params around it', () => {
+            const params = new URLSearchParams(
+                'filters[status][value]=active'
+                + '&filters[status][__proto__][polluted]=yes'
+                + '&filters[statuses][values][__proto__][polluted]=yes'
+                + '&filters[statuses][values][0]=pending',
+            )
+
+            expect(readFilterParams(params)).toEqual({
+                status: { value: 'active' },
+                statuses: { values: ['pending'] },
+            })
+            expect({}.polluted).toBeUndefined()
+        })
+
+        it('drops constructor/prototype segments at any depth, leaf included', () => {
+            const params = new URLSearchParams(
+                'filters[constructor][prototype][polluted]=yes'
+                + '&filters[status][constructor][prototype][polluted]=yes'
+                + '&filters[prototype]=yes'
+                + '&filters[__proto__]=yes'
+                + '&filters[status][value]=active',
+            )
+
+            const filters = readFilterParams(params)
+
+            expect(filters).toEqual({ status: { value: 'active' } })
+            expect(Object.hasOwn(filters, 'constructor')).toBe(false)
+            expect(Object.hasOwn(filters, 'prototype')).toBe(false)
+            expect({}.polluted).toBeUndefined()
+        })
+
+        it('still parses names that merely contain a dangerous word', () => {
+            const params = new URLSearchParams(
+                'filters[prototype_status][value]=active'
+                + '&filters[custom][constructors][0]=a&filters[custom][constructors][1]=b',
+            )
+
+            expect(readFilterParams(params)).toEqual({
+                prototype_status: { value: 'active' },
+                custom: { constructors: ['a', 'b'] },
+            })
+        })
     })
 })
 

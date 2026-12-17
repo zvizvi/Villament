@@ -14,6 +14,17 @@
 const FILTER_PARAM_PATTERN = /^filters\[([^\]]+)\]((?:\[[^\]]*\])*)$/
 
 /**
+ * Path segments that must never be written into a plain object: descending
+ * into `__proto__` (or reaching `constructor.prototype`) from a crafted URL
+ * such as `filters[__proto__][x]=y` would mutate `Object.prototype` for the
+ * whole page. A parameter carrying one of these segments anywhere in its
+ * path is dropped whole - no real filter is named any of these, and
+ * dropping just the segment would silently reinterpret the parameter as a
+ * different filter.
+ */
+const FORBIDDEN_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype'])
+
+/**
  * @param {*} value
  * @returns {boolean} True when the leaf carries no information (cleared).
  */
@@ -138,13 +149,17 @@ export function readFilterParams(params) {
             continue
         }
 
-        found = true
-
         const path = [match[1]]
 
         for (const segmentMatch of match[2].matchAll(/\[([^\]]*)\]/g)) {
             path.push(segmentMatch[1])
         }
+
+        if (path.some((segment) => FORBIDDEN_SEGMENTS.has(segment))) {
+            continue
+        }
+
+        found = true
 
         setPath(filters, path, value)
     }
