@@ -44,10 +44,6 @@ final class CloneSafety
      */
     private static function hasItemLabelClosure(Repeater $repeater): bool
     {
-        if (! property_exists($repeater, 'itemLabel')) {
-            return false;
-        }
-
         return (new ReflectionProperty($repeater, 'itemLabel'))->getValue($repeater) instanceof Closure;
     }
 }
