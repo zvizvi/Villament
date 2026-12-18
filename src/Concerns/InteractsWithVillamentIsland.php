@@ -345,6 +345,7 @@ trait InteractsWithVillamentIsland
 
         $table = $this->getTable();
         $schema = $schemaSerializer->serialize($table);
+        $schemaVersion = $schemaSerializer->version($schema);
         $isReordering = $this->isTableReordering();
         $isInfinite = $table->isPaginated() && $this->hasVillamentInfiniteScroll();
 
@@ -368,7 +369,7 @@ trait InteractsWithVillamentIsland
             // them out of the URL when it leaves the page.
             'urlNamespace' => $syncsWithUrl ? $this->getVillamentUrlNamespace() : null,
             'livewireId' => $this->getId(),
-            'schemaVersion' => $schemaSerializer->version($schema),
+            'schemaVersion' => $schemaVersion,
             // Not part of `schema`: this is a page-level rendering opt-in, not
             // anything the table() definition says, and it must not move the
             // schema hash for tables that never turn it on.
@@ -394,7 +395,14 @@ trait InteractsWithVillamentIsland
             // records, and the island asks the data endpoint for the first
             // page once it is mounted - stock's `wire:init="loadTable"`. The
             // query then runs after the page is on screen, not before it.
-            'initialData' => ($isReordering || $this->isVillamentTableLazyLoaded($table)) ? null : $this->getVillamentInitialData(),
+            //
+            // Null as well when the browser already runs this island with
+            // this schema: the morph then keeps the mounted island and
+            // discards this config, so its records would be queried and sent
+            // for nothing on every commit.
+            'initialData' => ($isReordering || $this->isVillamentTableLazyLoaded($table) || $this->isVillamentIslandMounted($schemaVersion))
+                ? null
+                : $this->getVillamentInitialData(),
             'state' => [
                 'sort' => $this->tableSort,
                 // Post-`mountInteractsWithTable()`, so it already carries the
@@ -435,6 +443,31 @@ trait InteractsWithVillamentIsland
     protected function isVillamentTableLazyLoaded(Table $table): bool
     {
         return $table->isLazyLoaded();
+    }
+
+    /**
+     * Whether the browser says it already runs this component's island with
+     * the schema this render carries. The island bootstrapper names its
+     * mounted islands on every Livewire request, as `{livewireId}:{version}`
+     * pairs in the `X-Villament-Islands` header.
+     *
+     * Only an exact pair counts. A page load, a request without the header
+     * (the asset stale or missing), an island not mounted yet (a relation
+     * manager arriving in this very response) and a changed schema (the morph
+     * replaces the island, which paints from this config) all keep their
+     * records. A wrong yes costs one fetch: a config without records is the
+     * `lazyLoaded()` shape, and the island asks the endpoint for its page.
+     */
+    protected function isVillamentIslandMounted(string $schemaVersion): bool
+    {
+        if (! app('livewire')->isLivewireRequest()) {
+            return false;
+        }
+
+        $header = request()->header('X-Villament-Islands');
+
+        return is_string($header)
+            && in_array($this->getId().':'.$schemaVersion, explode(',', $header), true);
     }
 
     /**

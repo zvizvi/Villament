@@ -26,6 +26,14 @@ import tableStyles from './styles/table.css?inline'
 const mountedIslands = new Map()
 
 /**
+ * The `{livewireId}:{schemaVersion}` pair each mounted island booted with,
+ * sent to the server on every Livewire request (see `hookLivewire()`).
+ *
+ * @type {Map<Element, ?string>}
+ */
+const islandVersions = new Map()
+
+/**
  * The `.villament` wrapper each mounted island was mounted in - kept apart
  * from the element, because an island a morph replaced is out of the document
  * and no longer finds its wrapper by walking up.
@@ -112,7 +120,18 @@ function scan() {
 
         mountedIslands.set(element, app)
         islandWrappers.set(element, element.closest('.villament'))
+        islandVersions.set(element, mountedPair(config))
     })
+}
+
+/**
+ * How an island names itself in the Livewire handshake below.
+ *
+ * @param {object} config
+ * @returns {?string}
+ */
+function mountedPair(config) {
+    return config.livewireId && config.schemaVersion ? `${config.livewireId}:${config.schemaVersion}` : null
 }
 
 /**
@@ -161,6 +180,7 @@ function teardownOrphans() {
             app.unmount()
             window.Alpine?.destroyTree?.(element)
             mountedIslands.delete(element)
+            islandVersions.delete(element)
         }
     }
 }
@@ -235,6 +255,22 @@ function hookLivewire() {
     }
 
     isLivewireHooked = true
+
+    // The handshake. An island's config sits under `wire:ignore`, keyed by
+    // its schema version: a commit that leaves the table as it was renders a
+    // config the morph throws away, first page of records included. So every
+    // Livewire request names the islands mounted here, and the server leaves
+    // the records out of a config for one of them (the `lazyLoaded()` shape).
+    // An island it does not name, or names with another schema, gets its
+    // records inlined as before; so does every island when this header is
+    // missing.
+    livewire.hook('request', ({ options }) => {
+        const mounted = [...islandVersions.values()].filter((pair) => pair !== null)
+
+        if (mounted.length > 0) {
+            options.headers['X-Villament-Islands'] = mounted.join(',')
+        }
+    })
 
     livewire.hook('morph.added', ({ el }) => {
         if (holdsIsland(el)) {

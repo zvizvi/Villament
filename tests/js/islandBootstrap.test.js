@@ -109,9 +109,9 @@ describe('island bootstrap on Livewire morphs', () => {
         return wrapper
     }
 
-    function adoptSlot(island) {
+    function adoptSlot(island, family = 'filters') {
         const slot = document.createElement('div')
-        slot.setAttribute('data-villament-filters-slot', 'toolbar')
+        slot.setAttribute(`data-villament-${family}-slot`, 'toolbar')
         slot.innerHTML = '<div class="fi-dropdown"></div>'
         island.querySelector('[data-villament-mount]').appendChild(slot)
 
@@ -163,6 +163,67 @@ describe('island bootstrap on Livewire morphs', () => {
         const added = newIslandBefore(old, 'page')
         old.remove()
         hooks['morph.added']({ el: added })
+
+        expect(slot.parentElement).toBe(wrapper.querySelector('[data-villament-slots]'))
+    })
+
+    describe('the Livewire request handshake', () => {
+        function mountIsland(config) {
+            const island = document.createElement('div')
+            island.innerHTML = `<div data-villament><script type="application/json" data-villament-config>${JSON.stringify(config)}</script></div>`
+            document.body.appendChild(island)
+            hooks['morph.added']({ el: island })
+
+            return island
+        }
+
+        function sentHeaders() {
+            const options = { headers: {} }
+            hooks.request({ options })
+
+            return options.headers
+        }
+
+        it('names every mounted island and its schema version', async () => {
+            await import('../../resources/js/index.js')
+
+            mountIsland({ livewireId: 'page', schemaVersion: 'v-page' })
+            mountIsland({ livewireId: 'members', schemaVersion: 'v-members' })
+
+            expect(sentHeaders()).toEqual({ 'X-Villament-Islands': 'page:v-page,members:v-members' })
+        })
+
+        it('sends no header when no island is mounted', async () => {
+            await import('../../resources/js/index.js')
+
+            expect(sentHeaders()).toEqual({})
+        })
+
+        it('forgets an island that was torn down, and names the one that replaced it', async () => {
+            await import('../../resources/js/index.js')
+
+            const old = mountIsland({ livewireId: 'page', schemaVersion: 'v-all' })
+            old.remove()
+            hooks['morph.removed']({ el: old })
+            await Promise.resolve()
+
+            expect(sentHeaders()).toEqual({})
+
+            mountIsland({ livewireId: 'page', schemaVersion: 'v-pending' })
+
+            expect(sentHeaders()).toEqual({ 'X-Villament-Islands': 'page:v-pending' })
+        })
+    })
+
+    it('hands the reorder trigger slot back when a morph replaces the island', async () => {
+        await import('../../resources/js/index.js')
+
+        const wrapper = replaceableIsland('page')
+        const old = wrapper.querySelector('[data-villament]')
+        hooks['morph.added']({ el: old })
+        const slot = adoptSlot(old, 'reorder')
+
+        hooks['morph.added']({ el: newIslandBefore(old, 'page') })
 
         expect(slot.parentElement).toBe(wrapper.querySelector('[data-villament-slots]'))
     })
