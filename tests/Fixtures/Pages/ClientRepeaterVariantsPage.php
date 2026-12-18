@@ -113,6 +113,24 @@ class ClientRepeaterVariantsPage extends Page
                 ClientRepeater::make('opted_out')->schema($field())->clientStructure(false),
                 ClientRepeater::make('empty')->schema($field())->defaultItems(0),
                 ClientRepeater::make('full')->schema($field())->defaultItems(2)->maxItems(2)->cloneable()->labelBetweenItems('or'),
+                // A browser clone copies the BLANK template's header, so a
+                // header that may depend on the row — an `itemLabel()`
+                // closure, a structural action's presentation closure —
+                // sends cloning to the server. Static presentation does not.
+                ClientRepeater::make('clone_item_label')->schema($field())->cloneable()
+                    ->itemLabel(fn (array $state): ?string => $state['name'] ?? null),
+                ClientRepeater::make('clone_delete_visible')->schema($field())->cloneable()
+                    ->deleteAction(fn (Action $action): Action => $action->visible(fn (): bool => true)),
+                ClientRepeater::make('clone_extra_visible')->schema($field())->cloneable()
+                    ->extraItemActions([
+                        Action::make('inspect')->icon('heroicon-m-eye')->visible(fn (): bool => true)->action(fn () => null),
+                    ]),
+                ClientRepeater::make('clone_restyled')->schema($field())->cloneable()
+                    ->itemLabel('Row')
+                    ->deleteAction(fn (Action $action): Action => $action->label('Remove')->color('warning'))
+                    ->extraItemActions([
+                        Action::make('inspect')->icon('heroicon-m-eye')->action(fn () => null),
+                    ]),
             ]);
     }
 

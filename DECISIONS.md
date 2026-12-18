@@ -901,6 +901,17 @@ The island's config is rendered inside `wire:ignore` under a `wire:key` of the s
 3. **A wrong yes costs one fetch.** An island that mounts from a config without records asks the endpoint for its first page, so the header is never trusted with more than that.
 
 The schema and the state are still rendered whole: the morph reads the key from them.
+## 2026-12-17 — A browser clone copies the blank header, so a row-dependent header clones through stock (Filament 5.12.6)
+
+**The gap.** `CloneSafety` only classified the item's fields. The header was never checked: an `itemLabel(fn (array $state) => …)` closure, or a presentation closure on a header action (`->deleteAction(fn ($a) => $a->visible(fn …))`, `label(fn)`, `icon(fn)`, `color(fn)` — all allowed client-side by `ActionBehavior`, which only sends *behaviour* to Livewire), meant a browser clone showed the BLANK template row's header with the source row's state until the next server render. Worst case, a delete button stock hides for that row reappeared on the copy, present and functional.
+
+**The fix, conservative and per-repeater.** Clone joins the server path (stock `mountAction()`, exactly like a non-client-renderable item) when the header may depend on the row:
+
+- `CloneSafety::isSafe()` now also refuses an `itemLabel()` closure (read raw off the repeater; a string labels every row alike) and any header action with state-dependent presentation. `ClientRepeater` hands it every action the header renders: clone, delete, move up/down, reorder, collapse, expand and the `extraItemActions()`.
+- `ActionBehavior::hasStateDependentPresentation()` scans the properties that reach the trigger markup (label, icon, color, size, tooltip, badge, `isVisible`/`isHidden`, `isDisabled`, `extraAttributes`, `url`, authorization, …) for a closure of the app's own, plus a custom trigger `view` (anything but Filament's five stock trigger views). Provenance reuses `Renderability::isFilamentClosure()` (now public): stock's own `visible(fn)`/`extraAttributes(fn)` on the structural actions are exempt, and a closure captured by a Filament wrapper still counts as the app's. A presentation closure every action in the panel carries (`Action::configureUsing()`) counts as stock, matched against a freshly configured baseline by source *and* captured closures — the same exemption hooks already had, so a global label closure does not disable browser cloning everywhere, while one written on this repeater's delete action still sends its clone to the server.
+- Static presentation, a string `itemLabel()` and static extra item actions keep the browser clone; the other structural actions are untouched (a delete `visible(fn)` still deletes in the browser on server-rendered rows).
+
+New internal reads, pinned in `InternalApiContractTest`: `Repeater::{getCollapseActionName, getExpandActionName}` and `$itemLabel`, and the `Action` presentation properties. Regression coverage in `ClientRepeaterTest` (new `clone_item_label` / `clone_delete_visible` / `clone_extra_visible` / `clone_restyled` variants): the first three clone through the server with add/delete still client-side, the static one keeps the browser clone, a global `configureUsing()` label closure keeps it too, and a stock clone of an `itemLabel()` row carries the source label. The meta assertions fail on the previous code (`clone: true`).
 
 ## Verified Filament v5 internal API map (§4.1, §4.8)
 

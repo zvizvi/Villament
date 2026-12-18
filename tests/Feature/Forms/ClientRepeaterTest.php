@@ -157,6 +157,36 @@ it('clones in the browser only when every field draws its value from the state',
         ->and(templateMeta($html, 'client_flat')['actions']['clone'])->toBeTrue();
 });
 
+it('clones through the server when the item header may depend on the row', function (): void {
+    $html = livewire(ClientRepeaterVariantsPage::class)->html();
+
+    // A browser clone is the blank template's header with the source row's
+    // state: an `itemLabel()` closure would label the copy like a blank row,
+    // and a delete `visible()` closure could leave a delete button stock
+    // hides for that row (present, and functional, until the next render).
+    // Only clone goes back to Livewire; the rest stays in the browser.
+    expect(templateMeta($html, 'clone_item_label')['actions'])->toMatchArray(['clone' => false, 'add' => true, 'delete' => true])
+        ->and(templateMeta($html, 'clone_delete_visible')['actions'])->toMatchArray(['clone' => false, 'add' => true, 'delete' => true])
+        // An extra item action's presentation is in the header too.
+        ->and(templateMeta($html, 'clone_extra_visible')['actions'])->toMatchArray(['clone' => false, 'add' => true, 'delete' => true])
+        // Static presentation is the same on every row: still a browser clone.
+        ->and(templateMeta($html, 'clone_restyled')['actions'])->toMatchArray(['clone' => true, 'add' => true, 'delete' => true]);
+});
+
+it('keeps the browser clone when a presentation closure is global configureUsing()', function (): void {
+    // A label closure every action in the panel carries is part of what
+    // stock means in this app, like the global `before()` above: it cannot
+    // be reading this repeater's row. One written on the repeater's own
+    // delete action still sends cloning to the server.
+    $html = Action::configureUsing(
+        fn (Action $action): Action => $action->label(fn (): string => 'Global'),
+        during: fn (): string => livewire(ClientRepeaterVariantsPage::class)->html(),
+    );
+
+    expect(templateMeta($html, 'clone_restyled')['actions']['clone'])->toBeTrue()
+        ->and(templateMeta($html, 'clone_delete_visible')['actions']['clone'])->toBeFalse();
+});
+
 it('saves a browser clone exactly like a stock clone', function (): void {
     $component = livewire(RepeaterFormPage::class);
     $items = items($component, 'client_flat');
@@ -182,6 +212,18 @@ it('keeps server-side clone working on a ClientRepeater', function (): void {
     stockAction($component, 'client_items', 'clone', ['item' => $source]);
 
     expect(items($component, 'client_items'))->toHaveCount(2);
+});
+
+it('clones an itemLabel() closure row through stock, header and all', function (): void {
+    $component = livewire(ClientRepeaterVariantsPage::class);
+    $source = array_key_first(items($component, 'clone_item_label'));
+
+    $component->set("data.clone_item_label.{$source}.name", 'Copied label');
+    stockAction($component, 'clone_item_label', 'clone', ['item' => $source]);
+
+    // The copy carries the source row's label, not the blank template's.
+    expect(items($component, 'clone_item_label'))->toHaveCount(2)
+        ->and(substr_count($component->html(), 'Copied label'))->toBeGreaterThanOrEqual(2);
 });
 
 it('rewires only the actions the browser can replay, and leaves their markup otherwise stock', function (): void {

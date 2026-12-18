@@ -307,7 +307,7 @@ final class Renderability
      * phone input formatting its state) are the field's, not something the
      * app wrote at this call site.
      */
-    private static function isFilamentClosure(Closure $closure, bool $packagesAreVendor = false): bool
+    public static function isFilamentClosure(Closure $closure, bool $packagesAreVendor = false): bool
     {
         $file = (new ReflectionFunction($closure))->getFileName();
 
