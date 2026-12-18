@@ -138,13 +138,22 @@ export function readFilterParams(params) {
             continue
         }
 
-        found = true
-
         const path = [match[1]]
 
         for (const segmentMatch of match[2].matchAll(/\[([^\]]*)\]/g)) {
             path.push(segmentMatch[1])
         }
+
+        // `filters[__proto__][x]=y` would walk into `Object.prototype` and
+        // write `x` onto every object of the page. No filter state has such
+        // a key, so the parameter is not a filter's. Only this name reaches
+        // the prototype: `setPath` replaces an inherited `constructor` (a
+        // function) with a plain object of the map's own.
+        if (path.includes('__proto__')) {
+            continue
+        }
+
+        found = true
 
         setPath(filters, path, value)
     }

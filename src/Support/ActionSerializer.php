@@ -58,16 +58,21 @@ final class ActionSerializer
         $bulk = [];
         $toolbar = [];
 
+        // A hidden action is left out whatever its kind. A bulk action used to
+        // be sent regardless: the island drew its button once a record was
+        // selected, and the page only refused it at the click.
         foreach ($table->getToolbarActions() as $item) {
-            if ($item instanceof BulkAction) {
-                $bulk[] = ['type' => 'action', ...$this->triggerSerializer->serialize($item)];
-
-                continue;
-            }
-
             if (! $item instanceof ActionGroup) {
-                if ($item->isVisible()) {
-                    $toolbar[] = ['type' => 'action', ...$this->triggerSerializer->serialize($item)];
+                if (! $item->isVisible()) {
+                    continue;
+                }
+
+                $trigger = ['type' => 'action', ...$this->triggerSerializer->serialize($item)];
+
+                if ($item instanceof BulkAction) {
+                    $bulk[] = $trigger;
+                } else {
+                    $toolbar[] = $trigger;
                 }
 
                 continue;
@@ -79,9 +84,13 @@ final class ActionSerializer
             $toolbarChildren = [];
 
             foreach ($this->triggerSerializer->groupChildren($item) as $action) {
+                if (! $action->isVisible()) {
+                    continue;
+                }
+
                 if ($action instanceof BulkAction) {
                     $bulkChildren[] = $this->triggerSerializer->serialize($action);
-                } elseif ($action->isVisible()) {
+                } else {
                     $toolbarChildren[] = $this->triggerSerializer->serialize($action);
                 }
             }
