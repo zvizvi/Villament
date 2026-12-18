@@ -153,6 +153,15 @@ final class ActionBehavior
         }
 
         foreach (self::PRESENTATION_PROPERTIES as $property) {
+            // A property Filament renamed or removed cannot be read, so
+            // nothing is known about that part of the header: the clone goes
+            // to the server, which is slower and always right. Reading it as
+            // "no closure" would bring the blank header back in silence, in
+            // an app that updates Filament before this package.
+            if (! (new ReflectionClass($action))->hasProperty($property)) {
+                return true;
+            }
+
             foreach (self::closuresIn(self::readProperty($action, $property)) as $closure) {
                 if (self::isAppClosure($closure) && (! self::isGloballyConfigured($property, $closure, $baseline))) {
                     return true;
