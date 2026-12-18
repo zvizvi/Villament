@@ -1017,6 +1017,74 @@ test('a tab that changes the table swaps the island in place, never reloading th
     assert.equal(await page.locator('[data-villament] [data-villament-mount]').count(), 1, 'one island: the replaced app was torn down')
 })
 
+test('a commit that keeps the table carries no records; one that changes it inlines them', async (page) => {
+    /** @type {Array<{ islands: ?string, config: ?object }>} */
+    const commits = []
+
+    page.on('response', async (response) => {
+        const request = response.request()
+
+        if (request.method() !== 'POST' || ! /\/livewire[^/]*\/update/.test(response.url())) {
+            return
+        }
+
+        const html = JSON.parse(await response.text()).components
+            .map((component) => component.effects?.html ?? '')
+            .find((rendered) => rendered.includes('data-villament-config')) ?? ''
+        const script = html.match(/<script type="application\/json" data-villament-config>(.*?)<\/script>/s)
+
+        commits.push({
+            islands: request.headers()['x-villament-islands'] ?? null,
+            config: script ? JSON.parse(script[1]) : null,
+        })
+    })
+
+    await page.goto(`${baseUrl}/admin/tabbed-users`)
+    await settle(page)
+    await islandTexts(page)
+
+    const mounted = () => page.evaluate(() => {
+        const config = JSON.parse(document.querySelector('[data-villament] script[data-villament-config]').textContent)
+
+        return { id: config.livewireId, pair: `${config.livewireId}:${config.schemaVersion}`, records: config.initialData?.records.length ?? null }
+    })
+    const all = await mounted()
+
+    assert.ok(all.records > 0, 'the page load inlines the first page')
+
+    // The pending tab draws another table: the island named in the request
+    // is not the one this response mounts, so its records come with it.
+    await page.locator('.fi-tabs').getByText('Pending', { exact: true }).click()
+    await settle(page)
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-villament] thead th')].some((th) => th.innerText.includes('Email')))
+
+    const swap = commits.findLast((commit) => commit.config !== null)
+
+    assert.equal(swap.islands, all.pair, 'the request named the island mounted when it left')
+    assert.equal(swap.config.initialData.records.length, 3, 'a changed schema still inlines its first page')
+
+    const pending = await mounted()
+
+    assert.notEqual(pending.pair, all.pair)
+    assert.equal(pending.records, 3, 'the new island booted from the inlined config')
+
+    // A commit that changes nothing about the table: the mounted island is
+    // kept, and the config rendered for it is sent without records.
+    commits.length = 0
+    await page.evaluate((id) => window.Livewire.find(id).$refresh(), pending.id)
+    await settle(page)
+
+    const kept = commits.findLast((commit) => commit.config !== null)
+
+    assert.equal(kept.islands, pending.pair)
+    assert.equal(kept.config.schemaVersion, swap.config.schemaVersion)
+    assert.equal(kept.config.initialData, null, 'no records for a config the morph discards')
+
+    assert.deepEqual((await islandTexts(page)).map((text) => text.split('\t')[0].trim()), ['Pia', 'Quin', 'Rex'], 'the island kept its rows')
+    assert.equal(await page.locator('[data-villament] [data-villament-mount]').count(), 1)
+    assert.deepEqual(await mounted(), pending, 'and the config it booted from')
+})
+
 test('typing into a live(onBlur) field and pressing add adds a row on every press, the first included', async (page) => {
     const rows = (name) => repeater(page, name).locator(':scope > table > tbody > tr[x-sortable-item]')
 

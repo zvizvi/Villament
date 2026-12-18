@@ -892,6 +892,15 @@ Stock prints `wire:poll.{interval}` on its content container (`HasContent`), whi
 
 1. **No fallback.** A resource with no opted-in List page answers 404, like an unknown one.
 2. **The page is asked.** After `canViewAny()`, the endpoint runs the page's `authorizeResourceAccess()` and `canAccess()`, the pair `RelationTableDataController` already replays.
+## 2026-12-17 — A commit that keeps the table sends its config without records
+
+The island's config is rendered inside `wire:ignore` under a `wire:key` of the schema version. A Livewire commit that leaves the table as it was (an action mounting, a filter applied, a tab that only narrows the rows) keeps the mounted island, and the config rendered for that response is discarded by the morph. Its first page of records was still queried, serialized and sent every time.
+
+1. **The browser says what it runs.** The bootstrapper sets `X-Villament-Islands` on every Livewire request: a `{livewireId}:{schemaVersion}` pair per mounted island, the shape of the `ClientRepeater` handshake.
+2. **Only an exact pair leaves the records out.** `initialData` is then null, the `lazyLoaded()` shape. A page load, a request without the header, an island not mounted yet and a changed schema (the island is replaced and paints from the config) inline as before.
+3. **A wrong yes costs one fetch.** An island that mounts from a config without records asks the endpoint for its first page, so the header is never trusted with more than that.
+
+The schema and the state are still rendered whole: the morph reads the key from them.
 
 ## Verified Filament v5 internal API map (§4.1, §4.8)
 
