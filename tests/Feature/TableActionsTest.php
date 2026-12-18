@@ -38,6 +38,7 @@ afterEach(function (): void {
     UserResource::$heading = null;
     UserResource::$description = null;
     UserResource::$headerActions = null;
+    UserResource::$toolbarActions = null;
     UserResource::$recordActionsPosition = null;
     UserResource::$recordActionsAlignment = null;
     UserResource::$recordActionsColumnLabel = null;
@@ -202,6 +203,46 @@ describe('header actions', function (): void {
 
         expect(array_column(tableActionsConfig()['schema']['actions']['header'], 'name'))
             ->toBe(['visibleOne']);
+    });
+});
+
+describe('hidden toolbar actions', function (): void {
+    it('sends no hidden bulk action, alone or in a group', function (): void {
+        UserResource::$toolbarActions = fn (): array => [
+            BulkAction::make('shownAlone')->action(fn () => null),
+            BulkAction::make('hiddenAlone')->url('https://example.test/secret')->hidden(),
+            BulkActionGroup::make([
+                BulkAction::make('shownInGroup')->action(fn () => null),
+                BulkAction::make('hiddenInGroup')->action(fn () => null)->hidden(),
+            ]),
+            // Nothing visible inside: no group either, or its dropdown
+            // would open empty.
+            BulkActionGroup::make([
+                BulkAction::make('hiddenWholeGroup')->action(fn () => null)->hidden(),
+            ]),
+            ActionGroup::make([
+                Action::make('shownPlain')->action(fn () => null),
+                BulkAction::make('shownMixed')->action(fn () => null),
+                BulkAction::make('hiddenMixed')->action(fn () => null)->hidden(),
+            ]),
+        ];
+
+        $actions = tableActionsConfig()['schema']['actions'];
+
+        expect($actions['bulk'])->toHaveCount(3)
+            ->and($actions['bulk'][0]['name'])->toBe('shownAlone')
+            ->and(array_column($actions['bulk'][1]['actions'], 'name'))->toBe(['shownInGroup'])
+            ->and(array_column($actions['bulk'][2]['actions'], 'name'))->toBe(['shownMixed'])
+            ->and($actions['toolbar'])->toHaveCount(1)
+            ->and(array_column($actions['toolbar'][0]['actions'], 'name'))->toBe(['shownPlain']);
+
+        // Not its name, and not the url it would have opened.
+        expect(json_encode($actions, flags: JSON_THROW_ON_ERROR))
+            ->not->toContain('hiddenAlone')
+            ->not->toContain('hiddenInGroup')
+            ->not->toContain('hiddenWholeGroup')
+            ->not->toContain('hiddenMixed')
+            ->not->toContain('example.test');
     });
 });
 

@@ -15,7 +15,7 @@
  */
 
 /** The `data-villament-{family}-slot` families an island adopts. */
-export const SLOT_FAMILIES = ['filters', 'columns', 'header', 'empty-state', 'column-filter', 'hook']
+export const SLOT_FAMILIES = ['filters', 'columns', 'header', 'empty-state', 'column-filter', 'hook', 'reorder']
 
 const SLOT_SELECTOR = SLOT_FAMILIES.map((family) => `[data-villament-${family}-slot]`).join(', ')
 

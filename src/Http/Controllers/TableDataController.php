@@ -37,10 +37,18 @@ final class TableDataController
         $resourceClass = $this->registry->resolve($panel, $resource);
         abort_if($resourceClass === null, 404);
 
-        abort_unless($resourceClass::canViewAny(), 403);
-
+        // A resource whose List page never took the island is not served
+        // here at all: 404, the answer an unknown resource gets.
         $pageClass = $this->registry->resolveListPage($resourceClass);
         abort_if($pageClass === null, 404);
+
+        abort_unless($resourceClass::canViewAny(), 403);
+
+        // The page may be closed to people the resource is open to
+        // (`canAccess()`). Stock checks both when the page boots, and the
+        // relation endpoint replays them the same way.
+        $pageClass::authorizeResourceAccess();
+        abort_unless($pageClass::canAccess(), 403);
 
         $this->harness->forPage($pageClass);
 

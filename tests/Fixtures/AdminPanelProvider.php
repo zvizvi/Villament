@@ -12,6 +12,7 @@ use Filament\PanelProvider;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Zvizvi\Villament\Tests\Fixtures\Resources\AdminOnlyUsers\AdminOnlyUserResource;
 use Zvizvi\Villament\Tests\Fixtures\Resources\CursorUsers\CursorUserResource;
 use Zvizvi\Villament\Tests\Fixtures\Resources\HookedUsers\HookedUserResource;
 use Zvizvi\Villament\Tests\Fixtures\Resources\PickedUsers\PickedUserResource;
@@ -49,6 +50,7 @@ class AdminPanelProvider extends PanelProvider
                 CursorUserResource::class,
                 HookedUserResource::class,
                 TabbedUserResource::class,
+                AdminOnlyUserResource::class,
                 StageResource::class,
                 TeamRelationsResource::class,
             ])
