@@ -213,6 +213,8 @@ describe('island bootstrap on Livewire morphs', () => {
 
             expect(sentHeaders()).toEqual({ 'X-Villament-Islands': 'page:v-pending' })
         })
+    })
+
     it('hands the reorder trigger slot back when a morph replaces the island', async () => {
         await import('../../resources/js/index.js')
 
