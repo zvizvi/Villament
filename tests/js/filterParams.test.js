@@ -70,6 +70,32 @@ describe('readFilterParams', () => {
     it('returns null when no filter params are present', () => {
         expect(readFilterParams(new URLSearchParams('sort=name:asc&page=2'))).toBeNull()
     })
+
+    it('ignores a __proto__ segment instead of writing through to Object.prototype', () => {
+        try {
+            expect(readFilterParams(new URLSearchParams('filters[__proto__][polluted]=yes'))).toBeNull()
+
+            expect(readFilterParams(new URLSearchParams(
+                'filters[status][value]=active&filters[status][__proto__][polluted]=yes&filters[status][__proto__]=x',
+            ))).toEqual({ status: { value: 'active' } })
+
+            expect({}.polluted).toBeUndefined()
+        } finally {
+            delete Object.prototype.polluted
+        }
+    })
+
+    it('keeps filters named constructor and prototype, which cannot reach the prototype', () => {
+        const filters = readFilterParams(new URLSearchParams(
+            'filters[constructor][prototype][polluted]=yes&filters[prototype][value]=1',
+        ))
+
+        expect(filters.prototype).toEqual({ value: '1' })
+        expect(Object.hasOwn(filters, 'constructor')).toBe(true)
+        expect(filters.constructor).toEqual({ prototype: { polluted: 'yes' } })
+        expect({}.polluted).toBeUndefined()
+        expect(Object.prototype.polluted).toBeUndefined()
+    })
 })
 
 describe('deleteFilterParams', () => {

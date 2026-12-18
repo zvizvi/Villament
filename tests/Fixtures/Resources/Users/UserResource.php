@@ -132,6 +132,13 @@ class UserResource extends Resource
      */
     public static ?Closure $headerActions = null;
 
+    /**
+     * Test seam: `toolbarActions()`, in place of the default set below.
+     *
+     * @var ?Closure(): array<mixed>
+     */
+    public static ?Closure $toolbarActions = null;
+
     /** Test seams: `recordActions(position:)` + its alignment/label options. */
     public static mixed $recordActionsPosition = null;
 
@@ -451,7 +458,7 @@ class UserResource extends Resource
             ], position: static::$recordActionsPosition)
             ->recordActionsAlignment(static::$recordActionsAlignment)
             ->recordActionsColumnLabel(static::$recordActionsColumnLabel)
-            ->toolbarActions([
+            ->toolbarActions(static::$toolbarActions !== null ? (static::$toolbarActions)() : [
                 Action::make('announce')
                     ->url('https://example.test/announce')
                     ->openUrlInNewTab(),

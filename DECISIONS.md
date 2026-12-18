@@ -886,6 +886,12 @@ Stock prints `wire:poll.{interval}` on its content container (`HasContent`), whi
 2. **A poll is a quiet fetch nobody asked for.** It is skipped while any other fetch runs or a search waits for its debounce. A failure leaves the rows and sets no error. A schema drift stops the polling rather than reloading: the reload waits for the person's next fetch, since a modal may be open.
 3. **Background tabs (deviation).** Livewire drops 95% of the turns of a hidden tab; the island drops them all and catches up once when the tab is shown. `keep-alive` and `visible` mean what they mean in Livewire.
 
+## 2026-12-17 — The List endpoint serves an opted-in page only, and asks the page too
+
+`ResourceRegistry::resolveListPage()` fell back to the resource's plain `index` page when none carried `HasVillamentTable`, and the endpoint asked only `canViewAny()`. The plugin is registered per panel, so every resource in it answered the endpoint, opted in or not, and a List page whose `canAccess()` is narrower than the resource's `canViewAny()` was open through the endpoint to people the page itself refuses.
+
+1. **No fallback.** A resource with no opted-in List page answers 404, like an unknown one.
+2. **The page is asked.** After `canViewAny()`, the endpoint runs the page's `authorizeResourceAccess()` and `canAccess()`, the pair `RelationTableDataController` already replays.
 ## 2026-12-17 — A commit that keeps the table sends its config without records
 
 The island's config is rendered inside `wire:ignore` under a `wire:key` of the schema version. A Livewire commit that leaves the table as it was (an action mounting, a filter applied, a tab that only narrows the rows) keeps the mounted island, and the config rendered for that response is discarded by the morph. Its first page of records was still queried, serialized and sent every time.

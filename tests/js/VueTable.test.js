@@ -730,6 +730,47 @@ describe('VueTable filters (native Livewire panel) + indicators', () => {
 
         localWrapper.unmount()
     })
+
+    it('still has the native empty state after a failed fetch and a retry', async () => {
+        document.body.innerHTML = `
+            <div class="villament">
+                <div data-villament></div>
+                <div wire:ignore data-villament-slots style="display: none">
+                    <div data-villament-empty-state-slot="empty-state" data-villament-owner="lw-users"><p id="native-empty">Nothing here</p></div>
+                </div>
+            </div>`
+        const island = document.querySelector('[data-villament]')
+        const holder = document.querySelector('[data-villament-slots]')
+
+        wrapper = mount(VueTable, {
+            props: { config: makeConfig(), rootElement: island },
+            attachTo: island,
+        })
+
+        const native = document.getElementById('native-empty')
+        expect(island.contains(native)).toBe(true)
+
+        // The error block takes the table's place, outlet and all: the slot
+        // goes home instead of being destroyed with it.
+        fetchMock.mockRejectedValueOnce(new Error('offline'))
+        await wrapper.get('.fi-ta-header-cell-sort-btn').trigger('click')
+        await vi.waitFor(() => expect(wrapper.find('.villament-error').exists()).toBe(true))
+
+        expect(holder.contains(native)).toBe(true)
+
+        // The retry finds no records, and shows the very same node.
+        fetchMock.mockResolvedValueOnce(jsonResponse({
+            records: [],
+            meta: { currentPage: 1, perPage: 10, total: 0, lastPage: 1, from: null, to: null },
+        }))
+        await wrapper.get('.villament-error button').trigger('click')
+        await vi.waitFor(() => expect(wrapper.find('.villament-error').exists()).toBe(false))
+
+        const outlet = wrapper.get('[data-villament-empty-state-outlet="empty-state"]')
+
+        expect(outlet.element.contains(native)).toBe(true)
+        expect(outlet.isVisible()).toBe(true)
+    })
 })
 
 describe('VueTable polling', () => {

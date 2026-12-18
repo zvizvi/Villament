@@ -33,6 +33,21 @@ describe('security', function (): void {
         getJson(ENDPOINT)->assertForbidden();
     });
 
+    it('returns 404 for a resource whose List page did not opt in', function (): void {
+        // `ListTeams` is a stock `ListRecords`. The acting admin may view
+        // teams, and still gets nothing from the island's endpoint.
+        getJson('/admin/villament/teams/data')->assertNotFound();
+    });
+
+    it('returns 403 when the List page is closed to a user the resource is open to', function (): void {
+        getJson('/admin/villament/admin-only-users/data')->assertOk();
+
+        // Passes `canViewAny()`, fails the page's own `canAccess()`.
+        actingAs(User::factory()->create(['is_admin' => false, 'status' => 'active']));
+
+        getJson('/admin/villament/admin-only-users/data')->assertForbidden();
+    });
+
     it('never returns records excluded by the resource global scope, even when searched', function (): void {
         User::factory()->count(3)->create();
         $banned = User::factory()->banned()->create(['name' => 'Banned Person']);
