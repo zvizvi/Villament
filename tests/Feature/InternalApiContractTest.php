@@ -511,10 +511,20 @@ it('still declares every stock structural repeater action inline in Repeater.php
     $source = file_get_contents($file);
 
     foreach (['getAddAction', 'getAddBetweenAction', 'getCloneAction', 'getDeleteAction', 'getMoveUpAction', 'getMoveDownAction', 'getReorderAction'] as $method) {
-        $body = (new ReflectionMethod(Repeater::class, $method));
-        $lines = implode('', array_slice(file($file), $body->getStartLine() - 1, $body->getEndLine() - $body->getStartLine() + 1));
+        // Asked of the action itself, as `ActionBehavior` asks: where its
+        // callback was declared. How Filament spells the closure (`function`,
+        // `static function`, `fn`) is its own business and has changed.
+        $callback = Repeater::make('items')->{$method}()->getActionFunction();
+        $declaredIn = ($callback instanceof \Closure) ? (new \ReflectionFunction($callback))->getFileName() : null;
 
-        expect(str_contains($lines, '->action(function'))->toBeTrue("Filament internal API drift: [Repeater::{$method}()] no longer defines its action() callback inline.");
+        // What the method says now, for whoever has to follow the drift.
+        $body = new ReflectionMethod(Repeater::class, $method);
+        $actionLines = implode('', array_filter(
+            array_slice(file($file), $body->getStartLine() - 1, $body->getEndLine() - $body->getStartLine() + 1),
+            fn (string $line): bool => str_contains($line, 'action('),
+        ));
+
+        expect($declaredIn)->toBe($file, "Filament internal API drift: the action() callback of [Repeater::{$method}()] is no longer a closure declared in Repeater.php. The method now reads:\n{$actionLines}");
     }
 
     expect($source)->toContain('x-sortable-item=')

@@ -47,7 +47,40 @@ if (setup.status !== 0) {
     process.exit(1)
 }
 
-const server = spawn('php', ['-S', `127.0.0.1:${port}`, 'tests/browser/server.php'], { cwd: root, env, stdio: 'ignore' })
+/**
+ * The fixture server, and how it ended if it did. `php -S` has died in the
+ * middle of a run (an empty response, then refused connections), and with
+ * its output thrown away nothing said so: the scenario it died under timed
+ * out and every later one crashed the runner. Its last lines are kept, its
+ * exit is recorded, and the loop below starts a new one.
+ *
+ * @type {{ process: import('node:child_process').ChildProcess, exit: ?string, output: string[] }}
+ */
+let server = startServer()
+
+function startServer() {
+    const started = {
+        process: spawn('php', ['-S', `127.0.0.1:${port}`, 'tests/browser/server.php'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] }),
+        exit: null,
+        output: [],
+    }
+
+    for (const stream of [started.process.stdout, started.process.stderr]) {
+        stream.setEncoding('utf8')
+        stream.on('data', (chunk) => {
+            // The server logs every request it accepts and closes; only the
+            // end of it says how it died.
+            started.output.push(...chunk.split('\n').filter((line) => line.trim() !== '' && ! /\] \S+ (Accepted|Closing)$/.test(line)))
+            started.output.splice(0, Math.max(0, started.output.length - 30))
+        })
+    }
+
+    started.process.on('exit', (code, signal) => {
+        started.exit = signal ? `signal ${signal}` : `code ${code}`
+    })
+
+    return started
+}
 
 /** @type {Array<{ name: string, run: (page: import('playwright').Page, requests: { count: number }) => Promise<void> }>} */
 const scenarios = []
@@ -1276,11 +1309,17 @@ test('resizable columns: off, nothing is loaded; on, a dragged width holds, surv
 
 const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP ${host} 127.0.0.1`] })
 let failures = 0
+let serverRestarts = 0
 
 try {
     await waitForServer()
 
-    for (const { name, run } of scenarios) {
+    /**
+     * One run of a scenario on a page of its own.
+     *
+     * @returns {Promise<?string>} What failed, or null.
+     */
+    async function attempt(run) {
         const page = await browser.newPage()
         const requests = { count: 0, saves: 0, log: [] }
         const errors = []
@@ -1288,8 +1327,14 @@ try {
         page.on('pageerror', (error) => errors.push(error.message))
         trackLivewire(page)
 
-        await page.goto(`${baseUrl}/__browser/login`)
-        await settle(page)
+        try {
+            await page.goto(`${baseUrl}/__browser/login`)
+            await settle(page)
+        } catch (error) {
+            await page.close()
+
+            return error.message.split('\n').slice(0, 4).join('\n    ')
+        }
 
         // What the assertions mean by "reached the server": any request to
         // the page's component except the two kinds that are not structural — a field's own
@@ -1335,20 +1380,47 @@ try {
             const unexpected = errors.filter((message) => ! message.startsWith('Failed to fetch dynamically imported module'))
 
             assert.deepEqual(unexpected, [], `no page errors: ${unexpected.join(' | ')}`)
-            console.log(`  ✓ ${name}`)
+
+            return null
         } catch (error) {
-            failures++
-            console.log(`  ✗ ${name}\n    ${error.message.split('\n').slice(0, 4).join('\n    ')}${requests.log.length ? `\n    counted requests: ${requests.log.join(' | ')}` : ''}`)
+            return `${error.message.split('\n').slice(0, 4).join('\n    ')}${requests.log.length ? `\n    counted requests: ${requests.log.join(' | ')}` : ''}`
         } finally {
             await page.close()
         }
     }
+
+    for (const { name, run } of scenarios) {
+        let failure = await attempt(run)
+
+        if (failure !== null) {
+            // A server that just died reports its exit a moment later.
+            await new Promise((resolve) => setTimeout(resolve, 300))
+        }
+
+        // Only a dead server earns a second run, never a failed assertion:
+        // the scenario was cut short, it did not fail. It is said out loud,
+        // with what the server last printed, so the crash can be chased.
+        if (failure !== null && server.exit !== null) {
+            console.log(`  ! the fixture server exited (${server.exit}) during "${name}"; restarted, running the scenario again\n    ${failure}${server.output.length ? `\n    server output:\n      ${server.output.join('\n      ')}` : ''}`)
+            serverRestarts++
+            server = startServer()
+            await waitForServer()
+            failure = await attempt(run)
+        }
+
+        if (failure === null) {
+            console.log(`  ✓ ${name}`)
+        } else {
+            failures++
+            console.log(`  ✗ ${name}\n    ${failure}`)
+        }
+    }
 } finally {
     await browser.close()
-    server.kill()
+    server.process.kill()
 }
 
-console.log(`\n${scenarios.length - failures} passed, ${failures} failed`)
+console.log(`\n${scenarios.length - failures} passed, ${failures} failed${serverRestarts ? `, ${serverRestarts} fixture server restart(s)` : ''}`)
 process.exit(failures ? 1 : 0)
 
 async function waitForServer() {
