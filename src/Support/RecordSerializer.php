@@ -422,15 +422,22 @@ final class RecordSerializer
      */
     private function serializeRecordActions(Table $table, Model|array $record): array
     {
-        $actions = [];
-
         // Walked STRUCTURALLY rather than through `getFlatRecordActions()`:
         // only a group can tell its children they render as dropdown items,
         // and the flat list has already lost that relationship.
         $flat = [];
 
+        // The actions are the table's own instances, not per-row clones, so
+        // whatever each carried before this row is put back once the row is
+        // serialized. Left stamped, a grouped action would keep this row's
+        // record: Filament resolves a mounted table action by setting the
+        // record on its ROOT GROUP only, and a child's own record wins over
+        // its group's — the action would then run against the wrong row.
+        $stamped = [];
+
         foreach ($table->getRecordActions() as $item) {
             if ($item instanceof ActionGroup) {
+                $stamped[] = [$item, $this->rawRecord($item)];
                 $item->record($record);
 
                 foreach ($this->triggerSerializer->groupChildren($item) as $child) {
@@ -442,6 +449,38 @@ final class RecordSerializer
 
             $flat[] = $item;
         }
+
+        foreach ($flat as $action) {
+            $stamped[] = [$action, $this->rawRecord($action)];
+        }
+
+        try {
+            return $this->serializeStampedRecordActions($flat, $record);
+        } finally {
+            foreach ($stamped as [$action, $previousRecord]) {
+                $action->record($previousRecord);
+            }
+        }
+    }
+
+    /**
+     * What `record()` was last given, as given: `getRecord()` would fall
+     * back to the group's record, or resolve a key, and so cannot tell an
+     * action that carries no record of its own from one that does.
+     */
+    private function rawRecord(Action|ActionGroup $action): mixed
+    {
+        return (fn (): mixed => $this->record)->call($action);
+    }
+
+    /**
+     * @param  array<Action>  $flat
+     * @param  Model|array<string, mixed>  $record
+     * @return array<string, array<string, mixed>>
+     */
+    private function serializeStampedRecordActions(array $flat, Model|array $record): array
+    {
+        $actions = [];
 
         // Every action gets this record BEFORE any visibility is asked: a
         // grouped action's `isHidden()` consults its group, which asks every

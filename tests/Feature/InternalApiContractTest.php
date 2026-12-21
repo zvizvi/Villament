@@ -405,6 +405,10 @@ $propertyContract = [
     // `CloneSafety`: an `itemLabel()` closure labels the blank template's
     // header, not the source row's, so cloning goes to the server.
     [Repeater::class, 'itemLabel'],
+    // `RecordSerializer::rawRecord()`: what a record action carried before a
+    // row was stamped on it, read as given so it can be put back.
+    [Action::class, 'record'],
+    [ActionGroup::class, 'record'],
     // `ActionBehavior::hasStateDependentPresentation()`: every property
     // that reaches a header action's trigger markup, read for app closures.
     [Action::class, 'alpineClickHandler'],

@@ -45,6 +45,25 @@ it('answers each of those closures with its own record', function (): void {
     }
 });
 
+it('leaves no row behind on a grouped action once the rows are serialized', function (): void {
+    $component = livewire(VueListUsers::class)->instance();
+    $records = $component->getTableRecords();
+
+    app(RecordSerializer::class)->serialize($component, UserResource::class, $records);
+
+    // Filament resolves a mounted table action by giving the record to its
+    // root group alone. A child still stamped with the last serialized row
+    // would answer with that row instead.
+    foreach ($records as $record) {
+        $action = $component->getAction([[
+            'name' => 'archive',
+            'context' => ['table' => true, 'recordKey' => (string) $record->getKey()],
+        ]]);
+
+        expect($action->getRecord()?->getKey())->toBe($record->getKey());
+    }
+});
+
 it('paints a badge given no colour in primary, as stock does', function (): void {
     $active = getJson('/admin/villament/users/data')->assertOk()->collect('records')
         ->first(fn (array $row): bool => $row['cells']['record_typed_badge']['type'] === 'badge');
