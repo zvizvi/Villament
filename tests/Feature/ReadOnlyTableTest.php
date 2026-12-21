@@ -21,7 +21,15 @@ use function Pest\Livewire\livewire;
 
 beforeEach(function (): void {
     actingAs(User::factory()->admin()->create(['name' => 'Acting User', 'status' => 'active']));
-    User::factory()->count(3)->create(['status' => 'active']);
+
+    // The table sorts by name and the tests read its first record. That has
+    // to be the acting admin: nobody may edit an admin (`UserPolicy`), so the
+    // row has no url and its cell is a plain `div` unless the column's own
+    // action makes it a button. A factory name sorting before "Acting User"
+    // put an editable row first now and then, and its cell is a link.
+    foreach (['Bea', 'Cal', 'Dov'] as $name) {
+        User::factory()->create(['name' => $name, 'status' => 'active', 'is_admin' => false]);
+    }
 
     UserResource::$loginsCountAction = true;
 });
@@ -36,7 +44,12 @@ afterEach(function (): void {
  */
 function readOnlyFirstRecord(): array
 {
-    return getJson('/admin/villament/users/data?perPage=10')->assertOk()->json('records.0');
+    $records = getJson('/admin/villament/users/data?perPage=10')->assertOk()->json('records');
+
+    // (The fixture's name column prints in upper case.)
+    expect($records[0]['cells']['name']['formatted'] ?? null)->toBe('ACTING USER');
+
+    return $records[0];
 }
 
 it('makes a column with an action a button cell while the table is not read-only, as stock does', function (): void {
