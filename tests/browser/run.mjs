@@ -1175,15 +1175,57 @@ test('deferLoading(): the page comes without records, the island fetches them, a
     })
 
     await page.goto(`${baseUrl}/admin/users/lazy`)
-    await page.waitForSelector('[data-villament] table')
+    await page.waitForSelector('[data-villament] .fi-ta-table-loading-ctn')
 
     assert.equal(await page.locator('[data-villament] tbody tr.fi-ta-row:not(.fi-ta-row-not-reorderable)').count(), 0, 'no records before the fetch')
-    assert.equal(await page.locator('[data-villament-empty-state-outlet]').isVisible(), false, 'not empty: loading')
+    assert.equal(await page.locator('[data-villament-empty-state-outlet]').count(), 0, 'not empty: loading')
 
     await page.waitForSelector('[data-villament] tbody tr.fi-ta-row:not(.fi-ta-row-not-reorderable)')
     await page.unroute(/\/villament\/.*\/data/)
 
     assert.ok(await page.locator('[data-villament] tbody tr.fi-ta-row:not(.fi-ta-row-not-reorderable)').count() > 0, 'the island fetched the first page')
+})
+
+test('deferLoading(): until the first page arrives, the table is drawn as stock draws it', async (page) => {
+    let isHeld = true
+    const hold = async (route) => {
+        while (isHeld) {
+            await new Promise((resolve) => setTimeout(resolve, 50))
+        }
+
+        await route.continue().catch(() => {})
+    }
+    await page.route(/\/villament\/.*\/data/, hold)
+    await page.route(/\/livewire[^/]*\/update/, (route) => (route.request().postData() ?? '').includes('loadTable') ? hold(route) : route.continue())
+
+    // The live DOM. The loading element is compared as it is; the containers
+    // without their children and the `wire:*` directives, which only stock has.
+    const capture = async (path, table) => {
+        await page.goto(`${baseUrl}/admin/users/${path}`)
+        await page.waitForSelector(`${table} .fi-ta-table-loading-ctn`)
+        await page.waitForTimeout(400)
+
+        return page.locator(table).first().evaluate((element) => {
+            const content = element.querySelector('.fi-ta-content-ctn')
+            const attributes = (node) => Object.fromEntries([...node.attributes]
+                .filter(({ name }) => ! /^(wire:|x-)/.test(name))
+                .map(({ name, value }) => [name, value.replace('villament-table ', '')]))
+
+            return {
+                loading: element.querySelector('.fi-ta-table-loading-ctn').outerHTML,
+                containers: [element, element.querySelector('.fi-ta-ctn'), content].map(attributes),
+                contentChildren: content.childElementCount,
+                mainChildren: [...element.querySelector('.fi-ta-main').children].map((child) => child.className),
+            }
+        })
+    }
+
+    const stock = await capture('stock-lazy', '.fi-ta')
+    const island = await capture('lazy', '[data-villament] .fi-ta')
+    isHeld = false
+
+    assert.equal(island.loading, stock.loading, 'the loading element, byte for byte')
+    assert.deepEqual(island, stock)
 })
 
 test('resizable columns: off, nothing is loaded; on, a dragged width holds, survives a reload and resets on a double click', async (page) => {

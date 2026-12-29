@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Filament\Tables\Table;
+use Illuminate\Support\HtmlString;
 use Zvizvi\Villament\Tests\Fixtures\Models\User;
 
 use function Pest\Laravel\actingAs;
@@ -49,4 +51,38 @@ it('still inlines the first page of a table that is not lazily loaded', function
     User::factory()->count(3)->create();
 
     expect(lazyIslandConfig('/admin/users/vue')['initialData']['records'])->toHaveCount(4);
+});
+
+it('sends the loading state stock draws until the first page arrives, byte for byte', function (?string $placeholder): void {
+    if ($placeholder !== null) {
+        Table::configureUsing(fn (Table $table): Table => $table->loadingPlaceholder(new HtmlString($placeholder)));
+    }
+
+    $stockHtml = get('/admin/users/stock-lazy')->assertOk()->getContent();
+    $islandHtml = lazyIslandConfig('/admin/users/lazy')['loadingStateHtml'];
+
+    $document = new DOMDocument;
+    @$document->loadHTML('<?xml encoding="utf-8">'.$stockHtml);
+    $stockElement = (new DOMXPath($document))->query('//*[@class="fi-ta-table-loading-ctn"]')->item(0);
+
+    $island = new DOMDocument;
+    @$island->loadHTML('<?xml encoding="utf-8">'.$islandHtml);
+    $body = $island->getElementsByTagName('body')->item(0);
+
+    // The whole element and only it: contained verbatim in stock's page, and
+    // the same tree once parsed.
+    expect($stockHtml)->toContain($islandHtml)
+        ->and($body->childNodes)->toHaveCount(1)
+        ->and($island->saveHTML($body->firstChild))->toBe($document->saveHTML($stockElement));
+
+    if ($placeholder !== null) {
+        expect($islandHtml)->toContain($placeholder);
+    }
+})->with([
+    'the default' => [null],
+    'a custom loadingPlaceholder()' => ['<div class="custom"><div>Fetching</div></div>'],
+]);
+
+it('sends no loading state for a table that is not lazily loaded', function (): void {
+    expect(lazyIslandConfig('/admin/users/vue')['loadingStateHtml'])->toBeNull();
 });

@@ -1585,13 +1585,20 @@ function recordCellClasses(column, cellValue = null) {
 </script>
 
 <template>
-    <div class="fi-ta villament-table" v-bind="schema.extraAttributes ?? {}">
+    <!-- Until its first page arrives, stock marks the root `fi-loading`. -->
+    <div
+        class="fi-ta villament-table"
+        :class="{ 'fi-loading': isAwaitingFirstPage }"
+        v-bind="schema.extraAttributes ?? {}"
+    >
         <div
-            class="fi-ta-ctn fi-ta-ctn-with-footer"
+            class="fi-ta-ctn"
             :class="{
+                // Stock has no pagination to make room for before the records.
+                'fi-ta-ctn-with-footer': ! isAwaitingFirstPage || filtersSlot === 'below',
                 'fi-ta-ctn-with-header': hasHeaderContainer,
                 // The skeleton replaces the whole-table pulse, as in stock.
-                'fi-loading': (isBusy || isAwaitingFirstPage) && ! schema.loadingSkeleton,
+                'fi-loading': isBusy && ! isAwaitingFirstPage && ! schema.loadingSkeleton,
             }"
         >
             <!-- BeforeContent filters teleport here (stock: sibling before .fi-ta-main). -->
@@ -1830,7 +1837,22 @@ function recordCellClasses(column, cellValue = null) {
                         records ARRAY exists — even empty, e.g. a search with
                         no hits — with the empty state below as a sibling.
                     -->
+                    <!--
+                        Waiting for the first page of a lazily loaded table:
+                        stock's own loading element and nothing else, the
+                        header row included. `loadTable()` is not one of
+                        `Table::LOADING_TARGETS`, so there is no `aria-busy`
+                        and no skeleton on the container either.
+                    -->
                     <div
+                        v-if="isAwaitingFirstPage"
+                        class="fi-ta-content-ctn fi-fixed-positioning-context"
+                    >
+                        <TrustedIcon :html="config.loadingStateHtml ?? null" />
+                    </div>
+
+                    <div
+                        v-else
                         :aria-busy="isBusy ? 'true' : undefined"
                         class="fi-ta-content-ctn fi-fixed-positioning-context"
                         :class="{ 'fi-ta-content-loading': isLoadingSkeletonVisible }"
@@ -2288,9 +2310,11 @@ function recordCellClasses(column, cellValue = null) {
                         block: the slot has to go back to its holder then, or
                         the outlet of the next successful fetch finds nothing
                         to adopt and the empty state is gone until a reload.
+                        Stock renders none before the first page, nor do we.
                     -->
                     <NativeSlot
-                        v-show="! hasRecords && ! isAwaitingFirstPage"
+                        v-if="! isAwaitingFirstPage"
+                        v-show="! hasRecords"
                         family="empty-state"
                         name="empty-state"
                     />

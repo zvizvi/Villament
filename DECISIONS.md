@@ -913,6 +913,15 @@ The schema and the state are still rendered whole: the morph reads the key from 
 
 New internal reads, pinned in `InternalApiContractTest`: `Repeater::{getCollapseActionName, getExpandActionName}` and `$itemLabel`, and the `Action` presentation properties. Regression coverage in `ClientRepeaterTest` (new `clone_item_label` / `clone_delete_visible` / `clone_extra_visible` / `clone_restyled` variants): the first three clone through the server with add/delete still client-side, the static one keeps the browser clone, a global `configureUsing()` label closure keeps it too, and a stock clone of an `itemLabel()` row carries the source label. The meta assertions fail on the previous code (`clone: true`).
 
+## 2026-12-29 — Before the first page, the table is drawn as stock draws it (Filament 5.12)
+
+Reported from an app: a `deferLoading()` table showed its header row and then nothing until the records arrived. The 2026-12-01 entry counted on the skeleton to say "loading", but the skeleton styles rows and there are none yet, and with it on the island's pulse is off.
+
+Stock draws no `<table>` while the records are null. The content container holds `.fi-ta-table-loading-ctn` alone, `fi-loading` sits on `.fi-ta` (not `.fi-ta-ctn`), and there is no footer class, empty state, `aria-busy` or skeleton. The island now does the same.
+
+- **The loading element is Filament's output, not a copy.** `LoadingStateRenderer` cuts it out of the protected `Table::generateContentHtml()` (pinned in `InternalApiContractTest`), so a custom `loadingPlaceholder()` is carried too. It travels as `loadingStateHtml`, outside `schema`, and only with a lazily loaded page.
+- **Tests:** `LazyLoadedTableTest` compares it with the stock twin (`users/stock-lazy`) byte for byte, `firstPageLoading.test.js` covers the swap and the header filters landing in their cells, and the browser suite compares both live DOMs.
+
 ## Verified Filament v5 internal API map (§4.1, §4.8)
 
 Verified against **filament/filament v5.6.8** + **livewire/livewire v4.3.3** by reading installed vendor source on 2026-07-15. Paths relative to `vendor/filament/`.

@@ -37,6 +37,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Zvizvi\Villament\Tests\Fixtures\Models\User;
 use Zvizvi\Villament\Tests\Fixtures\Resources\Users\Pages\EditUser;
+use Zvizvi\Villament\Tests\Fixtures\Resources\Users\Pages\LazyListUsers;
 use Zvizvi\Villament\Tests\Fixtures\Resources\Users\Pages\LazyVueListUsers;
 use Zvizvi\Villament\Tests\Fixtures\Resources\Users\Pages\ListUsers;
 use Zvizvi\Villament\Tests\Fixtures\Resources\Users\Pages\ResizableVueListUsers;
@@ -479,6 +480,7 @@ class UserResource extends Resource
             'index' => ListUsers::route('/'),
             'vue' => VueListUsers::route('/vue'),
             'lazy' => LazyVueListUsers::route('/lazy'),
+            'stock-lazy' => LazyListUsers::route('/stock-lazy'),
             'resizable' => ResizableVueListUsers::route('/resizable'),
             'edit' => EditUser::route('/{record}/edit'),
         ];

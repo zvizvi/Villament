@@ -491,6 +491,12 @@ it('still finds the loading indicator helper and its size parameter', function (
         ->toBeTrue('Filament internal API drift: [generate_loading_indicator_html] lost its [size] parameter.');
 });
 
+it('still finds the table content generator the loading state is cut from', function (): void {
+    expect(method_exists(Table::class, 'generateContentHtml'))
+        ->toBeTrue('Filament internal API drift: [Table::generateContentHtml()] no longer exists.')
+        ->and(method_exists(Table::class, 'isLoaded'))->toBeTrue();
+});
+
 it('still finds every Action trigger view constant', function (string $constant): void {
     expect(defined(Action::class.'::'.$constant))
         ->toBeTrue("Filament internal API drift: constant [Action::{$constant}] no longer exists.");

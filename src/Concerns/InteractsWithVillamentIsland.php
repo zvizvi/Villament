@@ -16,6 +16,7 @@ use Livewire\Attributes\Renderless;
 use Zvizvi\Villament\Contracts\ColumnWidthStore;
 use Zvizvi\Villament\Support\ActionPayloadCompactor;
 use Zvizvi\Villament\Support\FilterIndicatorSerializer;
+use Zvizvi\Villament\Support\LoadingStateRenderer;
 use Zvizvi\Villament\Support\RecordSerializer;
 use Zvizvi\Villament\Support\RequestStateValidator;
 use Zvizvi\Villament\Support\SchemaSerializer;
@@ -357,6 +358,9 @@ trait InteractsWithVillamentIsland
             $this->setPage(1, $this->getTablePaginationPageName());
         }
 
+        $isIslandMounted = $this->isVillamentIslandMounted($schemaVersion);
+        $isLazyLoaded = $this->isVillamentTableLazyLoaded($table);
+
         return [
             'endpoint' => $this->getVillamentEndpoint(),
             // Off where stock keeps the table's state out of the query string
@@ -400,9 +404,14 @@ trait InteractsWithVillamentIsland
             // this schema: the morph then keeps the mounted island and
             // discards this config, so its records would be queried and sent
             // for nothing on every commit.
-            'initialData' => ($isReordering || $this->isVillamentTableLazyLoaded($table) || $this->isVillamentIslandMounted($schemaVersion))
+            'initialData' => ($isReordering || $isLazyLoaded || $isIslandMounted)
                 ? null
                 : $this->getVillamentInitialData(),
+            // What stock draws until that first page arrives. Outside
+            // `schema`: it says nothing about the table's definition.
+            'loadingStateHtml' => ($isLazyLoaded && ! $isReordering && ! $isIslandMounted)
+                ? app(LoadingStateRenderer::class)->render($table)
+                : null,
             'state' => [
                 'sort' => $this->tableSort,
                 // Post-`mountInteractsWithTable()`, so it already carries the
