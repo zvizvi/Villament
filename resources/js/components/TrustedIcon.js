@@ -64,7 +64,11 @@ function TrustedIcon(props) {
         return null
     }
 
-    return h(parsed.tag, { ...parsed.attrs, innerHTML: parsed.innerHTML })
+    // Keyed by the icon, so another icon is another element. Patched in place,
+    // the `<svg>` would carry its CSS transition from one icon to the next:
+    // Filament's loading indicator is a masked background, and the background
+    // fades out after the mask is gone - a black square where the icon is.
+    return h(parsed.tag, { ...parsed.attrs, key: props.html, innerHTML: parsed.innerHTML })
 }
 
 TrustedIcon.props = {
