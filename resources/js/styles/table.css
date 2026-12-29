@@ -76,10 +76,11 @@
  * Infinite scroll (`VillamentPlugin::infiniteScroll()`): in place of the page
  * links, a line saying how much of the list is on screen and Filament's own
  * loading indicator while the next batch is on its way. The sentinel is the
- * element whose coming into view asks for that batch; it takes no room.
+ * element whose coming into view asks for that batch; it closes the records'
+ * own container, takes no room, and stays in view (`sticky`) while a wide
+ * table is scrolled sideways.
  */
 .villament-table .villament-infinite-footer {
-    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -94,10 +95,11 @@
 }
 
 .villament-table .villament-infinite-sentinel {
-    position: absolute;
-    inset-block-end: 0;
-    inset-inline: 0;
+    position: sticky;
+    inset-inline-start: 0;
+    inline-size: 1px;
     block-size: 1px;
+    margin-block-start: -1px;
     pointer-events: none;
 }
 

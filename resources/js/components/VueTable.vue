@@ -426,7 +426,14 @@ onMounted(() => {
         if (entries.some((entry) => entry.isIntersecting)) {
             loadMore()
         }
-    }, { rootMargin: '0px 0px 400px 0px' })
+    }, {
+        // 400px ahead of the end. `scrollMargin` covers the page and the
+        // records' own scrolling container alike, and adds up with
+        // `rootMargin`; a browser without it gets the page's margin alone.
+        [
+            'scrollMargin' in IntersectionObserver.prototype ? 'scrollMargin' : 'rootMargin'
+        ]: '0px 0px 400px 0px',
+    })
 
     nextTick(observeInfiniteSentinel)
 })
@@ -2254,6 +2261,21 @@ function recordCellClasses(column, cellValue = null) {
                                 </tr>
                             </tbody>
                         </table>
+
+                        <!--
+                            Infinite scroll: the end of the rows. Inside the
+                            records' own container, because that container may
+                            be what scrolls (a sticky header plugin caps its
+                            height): anything below it is then always in view
+                            and would load the whole list.
+                        -->
+                        <div
+                            v-if="hasMore"
+                            ref="infiniteSentinel"
+                            data-villament-infinite-sentinel
+                            aria-hidden="true"
+                            class="villament-infinite-sentinel"
+                        />
                     </div>
 
                     <!--
@@ -2281,9 +2303,9 @@ function recordCellClasses(column, cellValue = null) {
                         Collection.
                     -->
                     <!--
-                        Infinite scroll: no page links. The sentinel loads the
-                        next batch as it comes into view; the line says how
-                        much of the list is on screen, and the loading
+                        Infinite scroll: no page links. The sentinel at the
+                        end of the rows loads the next batch; the line says
+                        how much of the list is on screen, and the loading
                         indicator shows while a batch is on its way.
                     -->
                     <div
@@ -2296,13 +2318,6 @@ function recordCellClasses(column, cellValue = null) {
                             v-if="isLoadingMore"
                             :html="icons.loadingIndicator?.md ?? ''"
                             class="villament-infinite-loading"
-                        />
-                        <div
-                            v-if="hasMore"
-                            ref="infiniteSentinel"
-                            data-villament-infinite-sentinel
-                            aria-hidden="true"
-                            class="villament-infinite-sentinel"
                         />
                     </div>
 

@@ -71,7 +71,7 @@ VillamentPlugin::make()->infiniteScroll()
 
 `infiniteScroll()` also takes a bool or a closure, asked on every page load (so it may depend on the tenant or the person). Without the call the panel follows `config('villament.infinite_scroll')` (false by default); a call on the panel wins over it. A single List page, relation manager or `ManageRelatedRecords` page decides for itself by overriding `hasVillamentInfiniteScroll(): bool`.
 
-- **The list always starts at its top.** A `?page=` in the URL is ignored; the island asks for page 1 and appends each next page as it comes into view (an `IntersectionObserver` on a sentinel at the foot of the table, 400px ahead).
+- **The list always starts at its top.** A `?page=` in the URL is ignored; the island asks for page 1 and appends each next page as it comes into view (an `IntersectionObserver` on a sentinel at the end of the rows, 400px ahead). That holds whether the page scrolls or the records' own container does (a sticky header plugin that caps its height).
 - **A batch is one of the table's own page options**, so the data endpoint validates it as it is: the default where it is at least 25, else the smallest option that is, else the largest. The per-page select is not shown. Override `getVillamentInfiniteScrollBatchSize()` for another.
 - **Changing what the list is starts it again**: a filter, a sort, a search, a tab or a grouping. A quiet refetch after an action re-reads every batch already loaded, so the person keeps their place.
 - **Records are kept once.** A record that slid from one batch into the next (one created or deleted above it meanwhile) is not shown twice. Each record carries its actions whole, since the batches were compacted against defaults of their own.

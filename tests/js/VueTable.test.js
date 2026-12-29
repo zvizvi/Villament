@@ -568,7 +568,9 @@ describe('VueTable filters (native Livewire panel) + indicators', () => {
         await vi.waitFor(() => expect(observed).not.toBeNull())
 
         expect(wrapper.find('.fi-pagination').exists()).toBe(false)
-        expect(wrapper.find('[data-villament-infinite-sentinel]').exists()).toBe(true)
+        // Inside the records' container: where that is what scrolls, a
+        // sentinel below it is always in view and loads the whole list.
+        expect(wrapper.find('.fi-ta-content-ctn > [data-villament-infinite-sentinel]').exists()).toBe(true)
 
         trigger([{ isIntersecting: true }])
         await vi.waitFor(() => expect(wrapper.text()).toContain('John'))
